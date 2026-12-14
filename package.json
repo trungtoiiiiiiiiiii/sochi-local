@@ -1,0 +1,16 @@
+{
+  "name": "sochi-local",
+  "version": "1.0.0",
+  "description": "Web app local ghi chép chi tiêu thông minh - Quét Gmail chuyển tiền, nhập nhanh trên điện thoại, báo cáo trên PC",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test:parser": "node server/testParser.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "imapflow": "^1.0.171",
+    "mailparser": "^3.7.2",
+    "qrcode": "^1.5.4"
+  }
+}

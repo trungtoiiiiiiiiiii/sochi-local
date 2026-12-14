@@ -1,0 +1,18 @@
+{
+  "name": "SổChi Local — Quản Lý Chi Tiêu",
+  "short_name": "SổChi",
+  "description": "Ghi chép chi tiêu nhanh trên điện thoại, xem báo cáo trên PC, tự động quét Gmail chuyển khoản",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

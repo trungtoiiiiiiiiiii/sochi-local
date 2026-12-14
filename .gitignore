@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Personal local data, SQLite DB, Gmail App Password & daily backups (NEVER commit!)
+data/
+
+# Environment & logs
+.env
+.env.local
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

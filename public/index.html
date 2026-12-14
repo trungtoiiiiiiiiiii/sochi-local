@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SổChi" />
+  <title>SổChi Local — Quản Lý Chi Tiêu Thông Minh</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PC Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="/icon.svg" alt="SổChi" class="brand-logo" />
+        <div>
+          <div class="brand-title">SổChi Local</div>
+          <div class="brand-sub">Ghi nhanh · Quét Gmail</div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block sidebar-cta" data-nav="quick">
+        <span class="icon-slot" data-icon="plus"></span>
+        <span>Ghi chi tiêu nhanh</span>
+        <kbd>N</kbd>
+      </button>
+
+      <nav class="nav-list">
+        <button class="nav-item" data-nav="dashboard">
+          <span class="icon-slot" data-icon="dashboard"></span>
+          <span>Tổng quan</span>
+        </button>
+        <button class="nav-item" data-nav="transactions">
+          <span class="icon-slot" data-icon="list"></span>
+          <span>Sổ giao dịch</span>
+        </button>
+        <button class="nav-item" data-nav="inbox">
+          <span class="icon-slot" data-icon="mail"></span>
+          <span>Hộp thư Gmail</span>
+          <span class="nav-badge hidden" id="sidebar-pending-badge">0</span>
+        </button>
+        <button class="nav-item" data-nav="budgets">
+          <span class="icon-slot" data-icon="target"></span>
+          <span>Kế hoạch tài chính</span>
+        </button>
+        <button class="nav-item" data-nav="settings">
+          <span class="icon-slot" data-icon="settings"></span>
+          <span>Cài đặt</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-pill" id="sidebar-sync-pill" title="Trạng thái quét Gmail">
+          <span class="status-dot" id="sidebar-sync-dot"></span>
+          <span class="sync-text" id="sidebar-sync-text">Gmail chưa bật</span>
+        </div>
+
+        <button class="qr-card-btn" id="open-qr-btn">
+          <span class="icon-slot" data-icon="qr"></span>
+          <div class="qr-card-text">
+            <strong>Mở trên Điện thoại</strong>
+            <span>Quét QR · Wi-Fi nội bộ</span>
+          </div>
+        </button>
+
+        <div class="palette-picker" id="sidebar-palette-picker" title="Đổi bảng màu giao diện">
+          <span class="palette-label">Màu chủ đạo</span>
+          <div class="palette-dots">
+            <button type="button" class="palette-dot active" data-palette="emerald" style="--dot:#059669;--dot2:#06b6d4" title="Ngọc lục bảo"></button>
+            <button type="button" class="palette-dot" data-palette="indigo" style="--dot:#4f46e5;--dot2:#9333ea" title="Tím hoàng gia"></button>
+            <button type="button" class="palette-dot" data-palette="ocean" style="--dot:#0284c7;--dot2:#2563eb" title="Đại dương"></button>
+            <button type="button" class="palette-dot" data-palette="sunset" style="--dot:#ea580c;--dot2:#e11d48" title="Hoàng hôn"></button>
+            <button type="button" class="palette-dot" data-palette="gold" style="--dot:#d97706;--dot2:#eab308" title="Vàng ánh kim"></button>
+          </div>
+        </div>
+
+        <div class="sidebar-tools">
+          <button class="icon-btn" id="privacy-toggle-btn" title="Ẩn / Hiện số tiền (Chế độ riêng tư)">
+            <span class="icon-slot" data-icon="eye"></span>
+          </button>
+          <button class="icon-btn" id="theme-toggle-btn" title="Chuyển giao diện Sáng / Tối">
+            <span class="icon-slot" data-icon="moon"></span>
+          </button>
+          <button class="icon-btn" id="notif-perm-btn" title="Bật thông báo trình duyệt">
+            <span class="icon-slot" data-icon="bell"></span>
+          </button>
+          <button class="icon-btn" id="quick-scan-btn" title="Quét Gmail ngay">
+            <span class="icon-slot" data-icon="refresh"></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <!-- Top Mobile Header -->
+      <header class="mobile-header">
+        <div class="mobile-brand">
+          <img src="/icon.svg" alt="SổChi" />
+          <span>SổChi Local</span>
+        </div>
+        <div class="mobile-header-actions">
+          <button class="icon-btn" id="mobile-privacy-btn" title="Ẩn / Hiện số tiền">
+            <span class="icon-slot" data-icon="eye"></span>
+          </button>
+          <button class="icon-btn" id="mobile-scan-btn" title="Quét Gmail ngay">
+            <span class="icon-slot" data-icon="refresh"></span>
+          </button>
+          <button class="icon-btn" id="mobile-theme-btn" title="Chế độ Sáng / Tối">
+            <span class="icon-slot" data-icon="moon"></span>
+          </button>
+          <button class="icon-btn" data-nav="settings" title="Cài đặt">
+            <span class="icon-slot" data-icon="settings"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Live Bank Notification Banner (appears when new Gmail transfer arrives) -->
+      <div class="live-alert hidden" id="live-bank-alert">
+        <div class="live-alert-body">
+          <span class="live-alert-dot"></span>
+          <div id="live-bank-alert-text"></div>
+        </div>
+        <div class="live-alert-actions">
+          <button class="btn btn-sm btn-primary" id="live-alert-open-btn">Xem &amp; Duyệt</button>
+          <button class="icon-btn btn-sm" id="live-alert-close-btn">&times;</button>
+        </div>
+      </div>
+
+      <!-- VIEW 1: QUICK ENTRY (Mobile-first 3-second input + Smart NLP + Wallet Transfer) -->
+      <section class="view hidden" id="view-quick">
+        <div class="quick-container">
+          <!-- Smart 1-Line Vietnamese Input -->
+          <form class="nlp-bar" id="quick-nlp-form">
+            <span class="icon-slot nlp-icon" data-icon="sparkles"></span>
+            <input
+              type="text"
+              id="quick-nlp-input"
+              class="nlp-input"
+              placeholder='Gõ 1 câu để ghi ngay: "ăn trưa 50k", "cafe 35k momo", "nhận lương 20tr"...'
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary btn-sm">Ghi ngay</button>
+          </form>
+          <div class="nlp-preview hidden" id="quick-nlp-preview"></div>
+
+          <div class="quick-top-bar">
+            <div class="segmented-control" id="quick-type-toggle">
+              <button class="seg-btn active" data-type="expense">Chi tiêu</button>
+              <button class="seg-btn" data-type="income">Thu nhập</button>
+              <button class="seg-btn" data-type="transfer">Chuyển ví</button>
+            </div>
+            <div class="wallet-pills" id="quick-wallet-pills"></div>
+          </div>
+
+          <!-- Transfer Wallet Pair (shown only when type === transfer) -->
+          <div class="transfer-pair-box hidden" id="quick-transfer-box">
+            <div class="transfer-pair-col">
+              <label>Từ ví</label>
+              <select id="quick-from-wallet" class="input-field"></select>
+            </div>
+            <span class="transfer-arrow">→</span>
+            <div class="transfer-pair-col">
+              <label>Sang ví</label>
+              <select id="quick-to-wallet" class="input-field"></select>
+            </div>
+          </div>
+
+          <!-- 1-Tap Quick Templates -->
+          <div class="templates-strip" id="quick-templates-strip">
+            <div class="strip-label">Chạm 1 lần để ghi nhanh:</div>
+            <div class="templates-scroll" id="quick-templates-list"></div>
+          </div>
+
+          <!-- Amount Display -->
+          <div class="amount-box" id="quick-amount-box">
+            <div class="amount-meta">
+              <span id="quick-selected-cat-badge" class="selected-cat-pill">Ăn uống</span>
+              <input type="datetime-local" id="quick-datetime" class="datetime-mini" title="Thời gian giao dịch" />
+            </div>
+            <div class="amount-display-row">
+              <span class="amount-sign" id="quick-amount-sign">-</span>
+              <input
+                type="text"
+                inputmode="none"
+                id="quick-amount-input"
+                class="amount-value"
+                value="0"
+                readonly
+                aria-label="Số tiền"
+              />
+              <span class="amount-currency">₫</span>
+            </div>
+            <div class="quick-chips">
+              <button class="chip-btn" data-add="10000">+10k</button>
+              <button class="chip-btn" data-add="20000">+20k</button>
+              <button class="chip-btn" data-add="50000">+50k</button>
+              <button class="chip-btn" data-add="100000">+100k</button>
+              <button class="chip-btn" data-add="500000">+500k</button>
+            </div>
+          </div>
+
+          <!-- Note Input -->
+          <div class="quick-note-row">
+            <input type="text" id="quick-note-input" class="input-field" placeholder="Ghi chú (vd: Cơm trưa, Cà phê với bạn...)" maxlength="200" />
+          </div>
+
+          <!-- Category Grid -->
+          <div class="category-grid" id="quick-category-grid"></div>
+
+          <!-- Tactile Numpad -->
+          <div class="numpad" id="quick-numpad">
+            <button type="button" class="num-key" data-key="7">7</button>
+            <button type="button" class="num-key" data-key="8">8</button>
+            <button type="button" class="num-key" data-key="9">9</button>
+            <button type="button" class="num-key num-key-action" data-key="backspace">⌫</button>
+
+            <button type="button" class="num-key" data-key="4">4</button>
+            <button type="button" class="num-key" data-key="5">5</button>
+            <button type="button" class="num-key" data-key="6">6</button>
+            <button type="button" class="num-key num-key-action" data-key="clear">C</button>
+
+            <button type="button" class="num-key" data-key="1">1</button>
+            <button type="button" class="num-key" data-key="2">2</button>
+            <button type="button" class="num-key" data-key="3">3</button>
+            <button type="button" class="num-key num-key-accent" data-key="000">000</button>
+
+            <button type="button" class="num-key" data-key="0">0</button>
+            <button type="button" class="num-key num-key-submit" id="quick-submit-btn">Lưu chi tiêu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: DASHBOARD (PC & Mobile Overview) -->
+      <section class="view hidden" id="view-dashboard">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Tổng quan tài chính</h1>
+            <p class="page-subtitle" id="dash-subtitle">Theo dõi dòng tiền và ngân sách hàng tháng</p>
+          </div>
+          <div class="header-controls">
+            <div class="month-switcher">
+              <button class="icon-btn" id="prev-month-btn" title="Tháng trước">‹</button>
+              <span class="month-label" id="current-month-label">Tháng 12 / 2026</span>
+              <button class="icon-btn" id="next-month-btn" title="Tháng sau">›</button>
+            </div>
+            <button class="btn btn-outline desktop-only" id="dash-qr-btn">
+              <span class="icon-slot" data-icon="qr"></span>
+              <span>Mở trên điện thoại</span>
+            </button>
+            <button class="btn btn-primary desktop-only" data-nav="quick">
+              <span class="icon-slot" data-icon="plus"></span>
+              <span>Ghi nhanh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Smart 1-Line Quick Entry right on PC Dashboard -->
+        <form class="nlp-bar dash-nlp-bar" id="dash-nlp-form">
+          <span class="icon-slot nlp-icon" data-icon="sparkles"></span>
+          <input
+            type="text"
+            id="dash-nlp-input"
+            class="nlp-input"
+            placeholder='Ghi siêu nhanh bằng 1 câu (Enter để lưu): "phở bò 45k", "đổ xăng 70k tiền mặt", "nhận thưởng 2tr"...'
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary btn-sm">Ghi nhanh ↵</button>
+        </form>
+
+        <!-- Demo Data Active Banner -->
+        <div class="pending-callout hidden" id="dash-demo-banner">
+          <div class="pending-callout-left">
+            <span class="icon-slot" data-icon="sparkles"></span>
+            <div>
+              <strong>Đang hiển thị dữ liệu mẫu 3 tháng để bạn trải nghiệm</strong>
+              <span class="muted">Các giao dịch thật bạn nhập vẫn an toàn — bấm nút bên phải khi muốn xóa sạch dữ liệu mẫu.</span>
+            </div>
+          </div>
+          <button class="btn btn-danger-outline btn-sm" id="dash-clear-demo-btn">Xóa dữ liệu mẫu</button>
+        </div>
+
+        <!-- First-Time Welcome & Quick Setup Card -->
+        <div class="card welcome-card hidden" id="dash-welcome-card">
+          <div class="card-head-row">
+            <div>
+              <h2 class="card-title">Chào mừng đến với SổChi Local!</h2>
+              <div class="muted">Bắt đầu trong 1 phút hoặc nạp sẵn dữ liệu mẫu 3 tháng để xem đầy đủ biểu đồ, lịch nhiệt &amp; phân tích.</div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" id="dash-load-demo-btn">Nạp dữ liệu mẫu xem thử</button>
+              <button class="btn btn-outline btn-sm" id="dash-dismiss-welcome-btn">Ẩn</button>
+            </div>
+          </div>
+          <div class="welcome-steps" id="dash-welcome-steps"></div>
+        </div>
+
+        <!-- Pending Gmail Callout on Dashboard -->
+        <div class="pending-callout hidden" id="dash-pending-callout">
+          <div class="pending-callout-left">
+            <span class="icon-slot" data-icon="mail"></span>
+            <div>
+              <strong id="dash-pending-title">Có giao dịch ngân hàng mới từ Gmail</strong>
+              <span class="muted">Xem lại và xác nhận để đưa vào sổ chi tiêu</span>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" data-nav="inbox">Mở Hộp thư Gmail</button>
+        </div>
+
+        <!-- KPI Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-expense">
+            <div class="kpi-head">
+              <div class="kpi-label">Tổng chi tháng này</div>
+              <span class="kpi-icon"><span class="icon-slot" data-icon="send"></span></span>
+            </div>
+            <div class="kpi-value" id="kpi-expense">0 ₫</div>
+            <div class="kpi-meta" id="kpi-expense-compare">Hôm nay: 0 ₫</div>
+          </div>
+          <div class="kpi-card kpi-income">
+            <div class="kpi-head">
+              <div class="kpi-label">Tổng thu tháng này</div>
+              <span class="kpi-icon"><span class="icon-slot" data-icon="wallet"></span></span>
+            </div>
+            <div class="kpi-value" id="kpi-income">0 ₫</div>
+            <div class="kpi-meta" id="kpi-income-compare">0 giao dịch</div>
+          </div>
+          <div class="kpi-card kpi-net">
+            <div class="kpi-head">
+              <div class="kpi-label">Cân đối thu - chi</div>
+              <span class="kpi-icon"><span class="icon-slot" data-icon="sparkles"></span></span>
+            </div>
+            <div class="kpi-value" id="kpi-net">0 ₫</div>
+            <div class="kpi-meta" id="kpi-net-meta">Trong tháng đang xem</div>
+          </div>
+          <div class="kpi-card kpi-pace">
+            <div class="kpi-head">
+              <div class="kpi-label">Trung bình / ngày</div>
+              <span class="kpi-icon"><span class="icon-slot" data-icon="chart"></span></span>
+            </div>
+            <div class="kpi-value" id="kpi-avg-day">0 ₫</div>
+            <div class="kpi-meta" id="kpi-projected">Dự báo tháng: 0 ₫</div>
+          </div>
+        </div>
+
+        <!-- Smart Financial Insights (YNAB / Monarch / MISA style) -->
+        <div class="insights-grid hidden" id="dash-insights-grid"></div>
+
+        <!-- Monthly Budget Progress -->
+        <div class="card budget-banner" id="dash-budget-card">
+          <div class="card-head-row">
+            <div>
+              <h2 class="card-title">Ngân sách chi tiêu tháng</h2>
+              <div class="muted" id="dash-budget-desc">Đã dùng 0 / 15.000.000 ₫</div>
+            </div>
+            <div class="budget-pct-badge" id="dash-budget-pct">0%</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="dash-budget-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-head-row" style="flex-wrap:wrap">
+              <div class="chart-mode-tabs" id="dash-chart-tabs">
+                <button type="button" class="chart-tab active" data-chart-mode="daily">Theo ngày</button>
+                <button type="button" class="chart-tab" data-chart-mode="calendar">Lịch tháng</button>
+                <button type="button" class="chart-tab" data-chart-mode="trend6m">6 tháng</button>
+              </div>
+              <span class="muted" id="daily-chart-peak"></span>
+            </div>
+            <div class="chart-wrap" id="daily-chart-container"></div>
+            <div class="calendar-day-detail hidden" id="calendar-day-detail"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">Cơ cấu danh mục</h2>
+              <span class="muted">Chi tiêu</span>
+            </div>
+            <div class="donut-layout">
+              <div class="donut-wrap" id="category-donut-container"></div>
+              <div class="donut-legend" id="category-legend-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Grid: Wallets + Recent Transactions -->
+        <div class="bottom-grid">
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">Ví &amp; Tài khoản</h2>
+              <button class="btn-link" id="open-transfer-tab-btn">Chuyển ví ⇄</button>
+            </div>
+            <div class="wallets-list" id="dash-wallets-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">Giao dịch gần đây</h2>
+              <button class="btn-link" data-nav="transactions">Xem tất cả →</button>
+            </div>
+            <div class="tx-list" id="dash-recent-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: TRANSACTIONS LEDGER -->
+      <section class="view hidden" id="view-transactions">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Sổ giao dịch</h1>
+            <p class="page-subtitle">Tìm kiếm, lọc và chỉnh sửa toàn bộ lịch sử thu chi</p>
+          </div>
+          <div class="header-controls">
+            <button class="btn btn-outline" id="export-csv-btn">
+              <span class="icon-slot" data-icon="download"></span>
+              <span>Xuất CSV</span>
+            </button>
+            <button class="btn btn-primary" data-nav="quick">
+              <span class="icon-slot" data-icon="plus"></span>
+              <span>Thêm giao dịch</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card filter-bar">
+          <input type="search" id="filter-search" class="input-field" placeholder="Tìm theo ghi chú, ngân hàng, danh mục..." />
+          <select id="filter-month" class="input-field"></select>
+          <select id="filter-type" class="input-field">
+            <option value="">Tất cả loại</option>
+            <option value="expense">Chỉ Chi tiêu</option>
+            <option value="income">Chỉ Thu nhập</option>
+          </select>
+          <select id="filter-category" class="input-field">
+            <option value="">Tất cả danh mục</option>
+          </select>
+          <select id="filter-source" class="input-field">
+            <option value="">Tất cả nguồn</option>
+            <option value="gmail">Tự động từ Gmail</option>
+            <option value="manual">Nhập thủ công</option>
+            <option value="quick">Chạm nhanh</option>
+          </select>
+        </div>
+
+        <div class="ledger-summary-bar" id="ledger-summary-bar"></div>
+        <div id="transactions-grouped-list" class="grouped-ledger"></div>
+      </section>
+
+      <!-- VIEW 4: GMAIL BANK INBOX -->
+      <section class="view hidden" id="view-inbox">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Hộp thư Gmail Ngân hàng</h1>
+            <p class="page-subtitle">Tự động phát hiện email biến động số dư &amp; chuyển khoản từ ngân hàng</p>
+          </div>
+          <div class="header-controls">
+            <button class="btn btn-outline" id="simulate-bank-btn">
+              <span class="icon-slot" data-icon="sparkles"></span>
+              <span>Giả lập email ngân hàng</span>
+            </button>
+            <button class="btn btn-primary" id="inbox-scan-btn">
+              <span class="icon-slot" data-icon="refresh"></span>
+              <span>Quét Gmail ngay</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card gmail-status-card">
+          <div class="gmail-status-left">
+            <span class="status-dot large" id="inbox-sync-dot"></span>
+            <div>
+              <strong id="inbox-sync-title">Trạng thái đồng bộ Gmail</strong>
+              <div class="muted" id="inbox-sync-detail">Chưa cấu hình Gmail IMAP. Vào Cài đặt để kết nối trong 2 phút, hoặc bấm "Giả lập email ngân hàng" để trải nghiệm ngay!</div>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-sm" data-nav="settings">Cấu hình Gmail</button>
+        </div>
+
+        <div class="inbox-tabs">
+          <button class="tab-pill active" data-inbox-filter="pending">Chờ xác nhận (<span id="tab-pending-count">0</span>)</button>
+          <button class="tab-pill" data-inbox-filter="all">Tất cả lịch sử quét</button>
+        </div>
+
+        <div id="pending-list" class="pending-grid"></div>
+      </section>
+
+      <!-- VIEW 5: FINANCIAL PLANNING HUB (Budgets, Goals, Recurring, Debts, Transfers) -->
+      <section class="view hidden" id="view-budgets">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Kế hoạch tài chính</h1>
+            <p class="page-subtitle">Ngân sách tháng, Hũ tiết kiệm, Hóa đơn định kỳ, Sổ Vay/Nợ &amp; Chuyển ví nội bộ</p>
+          </div>
+        </div>
+
+        <div class="inbox-tabs plan-tabs" id="plan-sub-tabs">
+          <button class="tab-pill active" data-plan-tab="budgets">Ngân sách &amp; Mẫu</button>
+          <button class="tab-pill" data-plan-tab="goals">Hũ tiết kiệm (<span id="plan-goals-count">0</span>)</button>
+          <button class="tab-pill" data-plan-tab="recurring">Chi định kỳ (<span id="plan-recurring-count">0</span>)</button>
+          <button class="tab-pill" data-plan-tab="debts">Sổ Vay / Nợ (<span id="plan-debts-count">0</span>)</button>
+          <button class="tab-pill" data-plan-tab="transfers">Chuyển ví</button>
+        </div>
+
+        <!-- Plan Panel 1: Budgets & Templates -->
+        <div class="plan-panel" id="plan-panel-budgets">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-head-row">
+                <h2 class="card-title">Hạn mức chi tiêu tháng</h2>
+              </div>
+              <div class="form-row-inline">
+                <label for="monthly-budget-input">Tổng ngân sách tháng (VND)</label>
+                <div class="input-with-btn">
+                  <input type="number" id="monthly-budget-input" class="input-field" step="500000" min="0" />
+                  <button class="btn btn-primary" id="save-monthly-budget-btn">Lưu</button>
+                </div>
+              </div>
+              <hr class="divider" />
+              <h3 class="sub-heading">Hạn mức từng danh mục</h3>
+              <div id="category-budgets-list" class="budget-editor-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h2 class="card-title">Mẫu ghi nhanh 1 chạm</h2>
+                <span class="muted">Hiện trên màn hình Điện thoại</span>
+              </div>
+              <form id="add-template-form" class="template-form">
+                <input type="text" id="tpl-label" class="input-field" placeholder="Tên mẫu (vd: Trà đá, Gửi xe...)" required maxlength="40" />
+                <input type="number" id="tpl-amount" class="input-field" placeholder="Số tiền (VND)" required min="1000" step="1000" />
+                <select id="tpl-category" class="input-field"></select>
+                <select id="tpl-wallet" class="input-field"></select>
+                <button type="submit" class="btn btn-primary">Thêm mẫu nhanh</button>
+              </form>
+              <div id="templates-manager-list" class="templates-manager-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plan Panel 2: Savings Goals (Hũ tiết kiệm) -->
+        <div class="plan-panel hidden" id="plan-panel-goals">
+          <div class="two-col-grid">
+            <div class="card">
+              <h2 class="card-title mb-12">Tạo Hũ tiết kiệm mới</h2>
+              <form id="add-goal-form">
+                <div class="form-group">
+                  <label>Tên mục tiêu</label>
+                  <input type="text" id="goal-name" class="input-field" placeholder="vd: Quỹ dự phòng 6 tháng, Du lịch Đà Lạt..." required maxlength="80" />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Số tiền mục tiêu (VND)</label>
+                    <input type="number" id="goal-target" class="input-field" placeholder="10000000" required min="10000" step="100000" />
+                  </div>
+                  <div class="form-group">
+                    <label>Đã có sẵn (VND)</label>
+                    <input type="number" id="goal-current" class="input-field" value="0" min="0" step="100000" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Mục tiêu hoàn thành</label>
+                    <input type="date" id="goal-deadline" class="input-field" />
+                  </div>
+                  <div class="form-group">
+                    <label>Màu hũ</label>
+                    <select id="goal-color" class="input-field">
+                      <option value="#059669">Xanh ngọc</option>
+                      <option value="#4f46e5">Tím Indigo</option>
+                      <option value="#0284c7">Xanh đại dương</option>
+                      <option value="#ea580c">Cam rực rỡ</option>
+                      <option value="#e11d48">Đỏ hồng</option>
+                      <option value="#d97706">Vàng ánh kim</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Tạo Hũ tiết kiệm</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h2 class="card-title">Các hũ đang tích lũy</h2>
+                <span class="muted" id="goals-total-saved"></span>
+              </div>
+              <div id="goals-list" class="goals-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plan Panel 3: Recurring Bills & Subscriptions -->
+        <div class="plan-panel hidden" id="plan-panel-recurring">
+          <div class="two-col-grid">
+            <div class="card">
+              <h2 class="card-title mb-12">Thêm khoản Thu / Chi định kỳ</h2>
+              <form id="add-recurring-form">
+                <div class="form-group">
+                  <label>Tên khoản định kỳ</label>
+                  <input type="text" id="rec-name" class="input-field" placeholder="vd: Tiền nhà, Internet FPT, Netflix, Lương..." required maxlength="80" />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Loại</label>
+                    <select id="rec-type" class="input-field">
+                      <option value="expense">Chi định kỳ</option>
+                      <option value="income">Thu định kỳ</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Số tiền (VND)</label>
+                    <input type="number" id="rec-amount" class="input-field" required min="1000" step="10000" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Danh mục</label>
+                    <select id="rec-category" class="input-field"></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Ngày hàng tháng (1-31)</label>
+                    <input type="number" id="rec-day" class="input-field" min="1" max="31" value="5" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Ví thanh toán</label>
+                  <select id="rec-wallet" class="input-field"></select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Lưu khoản định kỳ</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h2 class="card-title">Hóa đơn &amp; Đăng ký hàng tháng</h2>
+                <span class="muted" id="recurring-monthly-total"></span>
+              </div>
+              <div id="recurring-list" class="templates-manager-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plan Panel 4: Debts & Loans (Sổ Vay / Cho vay) -->
+        <div class="plan-panel hidden" id="plan-panel-debts">
+          <div class="two-col-grid">
+            <div class="card">
+              <h2 class="card-title mb-12">Ghi khoản Vay / Cho vay mới</h2>
+              <form id="add-debt-form">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Loại khoản</label>
+                    <select id="debt-direction" class="input-field">
+                      <option value="lend">Cho vay (Người ta nợ mình)</option>
+                      <option value="borrow">Đi vay (Mình nợ người ta)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Số tiền (VND)</label>
+                    <input type="number" id="debt-amount" class="input-field" required min="1000" step="10000" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Tên người</label>
+                    <input type="text" id="debt-person" class="input-field" placeholder="vd: Minh Anh, Tuấn..." required maxlength="80" />
+                  </div>
+                  <div class="form-group">
+                    <label>Hạn trả (tùy chọn)</label>
+                    <input type="date" id="debt-due" class="input-field" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Ghi chú</label>
+                  <input type="text" id="debt-note" class="input-field" placeholder="vd: Chia tiền ăn tối, tạm ứng..." maxlength="200" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Thêm vào Sổ Vay/Nợ</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h2 class="card-title">Danh sách Vay &amp; Cho vay</h2>
+                <span class="muted" id="debts-summary-pill"></span>
+              </div>
+              <div id="debts-list" class="templates-manager-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Plan Panel 5: Internal Wallet Transfers -->
+        <div class="plan-panel hidden" id="plan-panel-transfers">
+          <div class="two-col-grid">
+            <div class="card">
+              <h2 class="card-title mb-12">Chuyển tiền giữa các ví (Nội bộ)</h2>
+              <p class="muted mb-12">Rút tiền mặt từ Ngân hàng hoặc nạp tiền vào MoMo — cập nhật đúng số dư 2 ví mà <b>không làm sai lệch tổng chi tiêu tháng</b>.</p>
+              <form id="add-transfer-form">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Từ ví</label>
+                    <select id="tr-from" class="input-field"></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Sang ví</label>
+                    <select id="tr-to" class="input-field"></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Số tiền chuyển (VND)</label>
+                  <input type="number" id="tr-amount" class="input-field" required min="1000" step="50000" placeholder="500000" />
+                </div>
+                <div class="form-group">
+                  <label>Ghi chú</label>
+                  <input type="text" id="tr-note" class="input-field" placeholder="vd: Rút tiền mặt tiêu vặt, nạp MoMo..." maxlength="200" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Thực hiện chuyển ví</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title mb-12">Lịch sử chuyển ví gần đây</h2>
+              <div id="transfers-list" class="templates-manager-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: SETTINGS -->
+      <section class="view hidden" id="view-settings">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Cài đặt hệ thống</h1>
+            <p class="page-subtitle">Kết nối Gmail tự động quét biến động số dư, thông báo &amp; sao lưu dữ liệu local</p>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <!-- Gmail IMAP Card -->
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">1. Kết nối Gmail (Quét email chuyển tiền)</h2>
+              <label class="switch">
+                <input type="checkbox" id="set-gmail-enabled" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <p class="muted mb-12">Dữ liệu mật khẩu chỉ lưu cục bộ trong máy tính của bạn (SQLite). Hỗ trợ Vietcombank, Techcombank, MB Bank, TPBank, VPBank, ACB, BIDV, VietinBank, Timo, MoMo...</p>
+
+            <div class="guide-box">
+              <strong>Cách lấy Mật khẩu ứng dụng Google (App Password) trong 1 phút:</strong>
+              <ol>
+                <li>Vào <b>myaccount.google.com/security</b> → bật <b>Xác minh 2 bước</b>.</li>
+                <li>Mở nhanh trang tạo App Password bên dưới → đặt tên <code>SoChi Local</code> → bấm Tạo.</li>
+                <li>Copy chuỗi 16 ký tự và dán vào ô bên dưới → bấm <b>Kiểm tra kết nối</b>.</li>
+              </ol>
+              <div class="btn-row mt-12">
+                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="text-decoration:none">
+                  Mở trang tạo Google App Password ↗
+                </a>
+                <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="text-decoration:none">
+                  Bật Xác minh 2 bước ↗
+                </a>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Địa chỉ Gmail nhận thông báo ngân hàng</label>
+              <input type="email" id="set-gmail-email" class="input-field" placeholder="tenban@gmail.com" />
+            </div>
+            <div class="form-group">
+              <label>Mật khẩu ứng dụng (16 ký tự)</label>
+              <input type="password" id="set-gmail-password" class="input-field" placeholder="xxxx xxxx xxxx xxxx" />
+              <small class="muted" id="set-gmail-pass-hint"></small>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Tự động quét mỗi (phút)</label>
+                <input type="number" id="set-gmail-poll" class="input-field" min="1" max="60" value="2" />
+              </div>
+              <div class="form-group">
+                <label>Quét lùi về trước (ngày)</label>
+                <input type="number" id="set-gmail-lookback" class="input-field" min="1" max="30" value="3" />
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="set-gmail-auto-approve" />
+              <span>Tự động lưu thẳng vào sổ giao dịch (không cần bấm duyệt tay)</span>
+            </label>
+
+            <div class="btn-row mt-16">
+              <button class="btn btn-outline" id="test-gmail-btn">Kiểm tra kết nối</button>
+              <button class="btn btn-primary" id="save-gmail-btn">Lưu cấu hình Gmail</button>
+            </div>
+          </div>
+
+          <!-- Notifications & Telegram Card -->
+          <div class="card">
+            <h2 class="card-title">2. Thông báo khi có giao dịch mới</h2>
+
+            <div class="notif-box">
+              <div>
+                <strong>Thông báo trình duyệt &amp; Âm thanh</strong>
+                <div class="muted" id="browser-notif-status">Kiểm tra quyền thông báo...</div>
+              </div>
+              <button class="btn btn-outline btn-sm" id="enable-browser-notif-btn">Bật thông báo</button>
+            </div>
+
+            <label class="checkbox-row mt-12">
+              <input type="checkbox" id="set-sound-enabled" />
+              <span>Phát âm thanh chuông nhẹ khi phát hiện giao dịch mới</span>
+            </label>
+
+            <hr class="divider" />
+
+            <div class="card-head-row">
+              <div>
+                <h3 class="sub-heading">Thông báo qua Telegram Bot (Tùy chọn)</h3>
+                <div class="muted">Nhận tin nhắn trên iPhone/Android ngay cả khi tắt trình duyệt</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-tg-enabled" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="form-group mt-12">
+              <label>Telegram Bot Token (tạo qua @BotFather)</label>
+              <input type="password" id="set-tg-token" class="input-field" placeholder="123456789:AAF..." />
+              <small class="muted" id="set-tg-token-hint"></small>
+            </div>
+            <div class="form-group">
+              <label>Chat ID của bạn (lấy qua @userinfobot)</label>
+              <input type="text" id="set-tg-chatid" class="input-field" placeholder="vd: 987654321" />
+            </div>
+
+            <div class="btn-row mt-12">
+              <button class="btn btn-outline" id="test-tg-btn">Gửi tin nhắn thử</button>
+              <button class="btn btn-primary" id="save-notif-btn">Lưu cài đặt thông báo</button>
+            </div>
+          </div>
+
+          <!-- Appearance & Palette Card -->
+          <div class="card">
+            <h2 class="card-title">3. Giao diện &amp; Bảng màu chủ đạo</h2>
+            <p class="muted mb-12">Tùy biến phong cách màu sắc theo sở thích cá nhân trên cả PC và Điện thoại.</p>
+
+            <div class="palette-cards-grid" id="settings-palette-grid">
+              <button type="button" class="palette-card active" data-palette="emerald">
+                <span class="palette-swatch" style="background:linear-gradient(135deg,#059669,#06b6d4)"></span>
+                <span>Ngọc lục bảo</span>
+              </button>
+              <button type="button" class="palette-card" data-palette="indigo">
+                <span class="palette-swatch" style="background:linear-gradient(135deg,#4f46e5,#9333ea)"></span>
+                <span>Tím hoàng gia</span>
+              </button>
+              <button type="button" class="palette-card" data-palette="ocean">
+                <span class="palette-swatch" style="background:linear-gradient(135deg,#0284c7,#2563eb)"></span>
+                <span>Đại dương</span>
+              </button>
+              <button type="button" class="palette-card" data-palette="sunset">
+                <span class="palette-swatch" style="background:linear-gradient(135deg,#ea580c,#e11d48)"></span>
+                <span>Hoàng hôn</span>
+              </button>
+              <button type="button" class="palette-card" data-palette="gold">
+                <span class="palette-swatch" style="background:linear-gradient(135deg,#d97706,#eab308)"></span>
+                <span>Vàng ánh kim</span>
+              </button>
+            </div>
+
+            <div class="notif-box mt-16">
+              <div>
+                <strong>Chế độ Sáng / Tối (Dark Mode)</strong>
+                <div class="muted">Đổi nền tối dịu mắt vào ban đêm</div>
+              </div>
+              <button class="btn btn-outline btn-sm" id="settings-theme-btn">Đổi Sáng / Tối</button>
+            </div>
+          </div>
+
+          <!-- Backup & Phone Connection Card -->
+          <div class="card">
+            <h2 class="card-title">4. Kết nối Điện thoại &amp; Sao lưu tự động</h2>
+            <p class="muted mb-12">Dữ liệu lưu cục bộ bằng SQLite và tự động sao lưu mỗi ngày vào thư mục <code>data/backups/</code> (giữ 14 bản gần nhất).</p>
+
+            <div class="network-info-box" id="settings-network-box"></div>
+            <div class="muted mt-12" id="auto-backup-status"></div>
+
+            <div class="btn-row mt-16">
+              <button class="btn btn-outline" id="settings-qr-btn">Hiện mã QR điện thoại</button>
+              <button class="btn btn-outline" id="auto-backup-now-btn">Sao lưu tự động ngay</button>
+              <button class="btn btn-outline" id="backup-export-btn">Tải file .json</button>
+              <label class="btn btn-outline file-btn">
+                Khôi phục .json
+                <input type="file" id="backup-import-input" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <!-- Custom Auto-Rules Engine Card -->
+          <div class="card">
+            <h2 class="card-title">5. Quy tắc tự động phân loại (Gmail &amp; Ghi nhanh)</h2>
+            <p class="muted mb-12">Ví dụ: khi email ngân hàng hoặc ghi chú có từ khóa <code>NGUYEN VAN A</code> → tự gắn danh mục <b>Nhà cửa</b> và đổi tên thành <i>Tiền thuê nhà</i>.</p>
+
+            <form id="add-rule-form" class="template-form">
+              <input type="text" id="rule-keyword" class="input-field" placeholder="Từ khóa (vd: NGUYEN VAN A, GRAB...)" required maxlength="80" />
+              <input type="text" id="rule-rename" class="input-field" placeholder="Đổi ghi chú đẹp hơn (tùy chọn)" maxlength="120" />
+              <select id="rule-category" class="input-field"></select>
+              <select id="rule-wallet" class="input-field"></select>
+              <button type="submit" class="btn btn-primary">Thêm quy tắc tự động</button>
+            </form>
+            <div id="rules-list" class="templates-manager-list"></div>
+          </div>
+
+          <!-- Custom Categories & Wallets Card -->
+          <div class="card">
+            <h2 class="card-title">6. Tùy chỉnh Danh mục &amp; Ví riêng</h2>
+            <p class="muted mb-12">Thêm ngân hàng cụ thể của bạn (Techcombank, MB Bank, MoMo...) hoặc danh mục chi tiêu riêng.</p>
+
+            <h3 class="sub-heading">Thêm Ví / Tài khoản mới</h3>
+            <form id="add-wallet-form" class="template-form">
+              <input type="text" id="new-wallet-name" class="input-field" placeholder="Tên ví (vd: Techcombank, Ví MoMo...)" required maxlength="40" />
+              <input type="number" id="new-wallet-balance" class="input-field" placeholder="Số dư ban đầu (VND)" value="0" />
+              <select id="new-wallet-color" class="input-field">
+                <option value="#2563eb">Xanh dương</option>
+                <option value="#059669">Xanh ngọc</option>
+                <option value="#db2777">Hồng MoMo</option>
+                <option value="#ea580c">Cam năng động</option>
+                <option value="#7c3aed">Tím sang trọng</option>
+                <option value="#0f172a">Đen than</option>
+              </select>
+              <select id="new-wallet-icon" class="input-field">
+                <option value="bank">Ngân hàng</option>
+                <option value="phone">Ví điện tử</option>
+                <option value="card">Thẻ tín dụng</option>
+                <option value="cash">Tiền mặt</option>
+              </select>
+              <button type="submit" class="btn btn-primary">Thêm Ví mới</button>
+            </form>
+            <div id="custom-wallets-list" class="templates-manager-list mb-12"></div>
+
+            <hr class="divider" />
+            <h3 class="sub-heading">Thêm Danh mục mới</h3>
+            <form id="add-category-form" class="template-form">
+              <input type="text" id="new-cat-name" class="input-field" placeholder="Tên danh mục (vd: Thú cưng, Biếu bố mẹ...)" required maxlength="40" />
+              <select id="new-cat-type" class="input-field">
+                <option value="expense">Chi tiêu</option>
+                <option value="income">Thu nhập</option>
+              </select>
+              <select id="new-cat-color" class="input-field">
+                <option value="#f97316">Cam</option>
+                <option value="#ec4899">Hồng</option>
+                <option value="#8b5cf6">Tím</option>
+                <option value="#06b6d4">Xanh Cyan</option>
+                <option value="#10b981">Xanh lá</option>
+                <option value="#eab308">Vàng</option>
+              </select>
+              <input type="number" id="new-cat-budget" class="input-field" placeholder="Ngân sách/tháng (0 = không giới hạn)" value="0" min="0" step="100000" />
+              <button type="submit" class="btn btn-primary">Thêm Danh mục</button>
+            </form>
+            <div id="custom-categories-list" class="templates-manager-list"></div>
+          </div>
+
+          <!-- PIN Lock & Demo Data Card -->
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">7. Bảo mật Khóa PIN &amp; Dữ liệu mẫu</h2>
+              <label class="switch">
+                <input type="checkbox" id="set-pin-enabled" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <p class="muted mb-12">Bảo vệ sổ chi tiêu bằng mã PIN 4–6 số khi mở trên máy tính hoặc điện thoại dùng chung.</p>
+
+            <div class="form-group">
+              <label>Đặt mã PIN mới (4 đến 6 chữ số)</label>
+              <div class="input-with-btn">
+                <input type="password" inputmode="numeric" id="set-pin-code" class="input-field" placeholder="vd: 1234" maxlength="6" />
+                <button class="btn btn-primary" id="save-pin-btn">Lưu PIN</button>
+              </div>
+              <small class="muted" id="set-pin-hint"></small>
+            </div>
+
+            <hr class="divider" />
+            <h3 class="sub-heading">Chế độ Dữ liệu mẫu (Demo)</h3>
+            <p class="muted mb-12">Nạp nhanh dữ liệu chi tiêu 3 tháng (kèm hũ tiết kiệm, hóa đơn định kỳ, vay nợ) để xem thử toàn bộ biểu đồ — xóa sạch trong 1 click.</p>
+            <div class="btn-row">
+              <button class="btn btn-outline" id="settings-load-demo-btn">Nạp dữ liệu mẫu 3 tháng</button>
+              <button class="btn btn-danger-outline" id="settings-clear-demo-btn">Xóa dữ liệu mẫu</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" id="mobile-nav">
+      <button class="mnav-item" data-nav="dashboard">
+        <span class="icon-slot" data-icon="dashboard"></span>
+        <span>Tổng quan</span>
+      </button>
+      <button class="mnav-item" data-nav="transactions">
+        <span class="icon-slot" data-icon="list"></span>
+        <span>Sổ chi</span>
+      </button>
+      <button class="mnav-item mnav-center" data-nav="quick">
+        <span class="mnav-fab"><span class="icon-slot" data-icon="plus"></span></span>
+        <span>Ghi nhanh</span>
+      </button>
+      <button class="mnav-item" data-nav="inbox">
+        <span class="icon-slot" data-icon="mail"></span>
+        <span>Gmail</span>
+        <span class="mnav-badge hidden" id="mobile-pending-badge">0</span>
+      </button>
+      <button class="mnav-item" data-nav="budgets">
+        <span class="icon-slot" data-icon="target"></span>
+        <span>Kế hoạch</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- QR Connect Modal -->
+  <div class="modal-backdrop hidden" id="qr-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Mở SổChi nhanh trên Điện thoại</h3>
+        <button class="icon-btn" data-close-modal="qr-modal">&times;</button>
+      </div>
+      <div class="qr-modal-body">
+        <p class="muted">Đảm bảo điện thoại và máy tính đang dùng <b>cùng một mạng Wi-Fi</b>, sau đó mở camera điện thoại quét mã QR dưới đây:</p>
+        <div class="qr-image-wrap">
+          <img id="qr-modal-img" alt="QR Code kết nối điện thoại" />
+        </div>
+        <div class="lan-url-box">
+          <code id="qr-modal-url">http://localhost:3456</code>
+          <button class="btn btn-sm btn-outline" id="copy-lan-url-btn">Sao chép</button>
+        </div>
+        <div class="pwa-tip">
+          <strong>Mẹo dùng như App thật:</strong>
+          <ul>
+            <li><b>iPhone (Safari):</b> Bấm nút Chia sẻ (↑) → <i>Thêm vào MH chính</i>.</li>
+            <li><b>Android (Chrome):</b> Bấm dấu 3 chấm (⋮) → <i>Cài đặt ứng dụng / Thêm vào MH chính</i>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div class="modal-backdrop hidden" id="edit-tx-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Chỉnh sửa giao dịch</h3>
+        <button class="icon-btn" data-close-modal="edit-tx-modal">&times;</button>
+      </div>
+      <form id="edit-tx-form" class="modal-form">
+        <input type="hidden" id="edit-tx-id" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Loại giao dịch</label>
+            <select id="edit-tx-type" class="input-field">
+              <option value="expense">Chi tiêu</option>
+              <option value="income">Thu nhập</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Số tiền (VND)</label>
+            <input type="number" id="edit-tx-amount" class="input-field" required min="1" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Danh mục</label>
+            <select id="edit-tx-category" class="input-field"></select>
+          </div>
+          <div class="form-group">
+            <label>Ví / Tài khoản</label>
+            <select id="edit-tx-wallet" class="input-field"></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Thời gian</label>
+          <input type="datetime-local" id="edit-tx-date" class="input-field" required />
+        </div>
+        <div class="form-group">
+          <label>Ghi chú</label>
+          <input type="text" id="edit-tx-note" class="input-field" maxlength="250" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger-outline" id="delete-tx-btn">Xóa giao dịch</button>
+          <div class="btn-row">
+            <button type="button" class="btn btn-outline" data-close-modal="edit-tx-modal">Hủy</button>
+            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PIN Lock Overlay (only shown if user enables PIN protection) -->
+  <div class="pin-overlay hidden" id="pin-lock-overlay">
+    <div class="pin-card">
+      <div class="pin-icon-wrap"><span class="icon-slot" data-icon="lock"></span></div>
+      <h2>SổChi Local đang khóa</h2>
+      <p class="muted">Nhập mã PIN của bạn để mở khóa dữ liệu tài chính</p>
+      <form id="pin-unlock-form" class="pin-form">
+        <input type="password" inputmode="numeric" id="pin-unlock-input" class="input-field pin-input" placeholder="••••" maxlength="6" autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-block">Mở khóa</button>
+      </form>
+      <div class="pin-error hidden" id="pin-unlock-error">Mã PIN không đúng</div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="/icons.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
