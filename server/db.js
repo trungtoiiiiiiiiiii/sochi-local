@@ -215,7 +215,7 @@ function seedDefaults() {
   }
 
   const defaultSettings = {
-    monthly_budget: '15000000',
+    monthly_budget: '0',
     gmail_enabled: 'false',
     gmail_email: '',
     gmail_app_password: '',
