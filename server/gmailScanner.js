@@ -72,7 +72,7 @@ async function handleDetectedTransaction(parsedTx, isSimulation = false) {
   // Apply user-defined custom auto-rules (keyword -> category / wallet / clean note)
   const matchedRule = db.applyAutoRules(`${parsedTx.subject || ''} ${parsedTx.note || ''} ${parsedTx.raw_snippet || ''}`);
   const effectiveCategory = matchedRule?.category_id || parsedTx.suggested_category_id;
-  const effectiveWallet = matchedRule?.wallet_id || 'wallet_bank';
+  const effectiveWallet = matchedRule?.wallet_id || parsedTx.suggested_wallet_id || 'wallet_bank';
   const effectiveNote = matchedRule?.rename_note || parsedTx.note;
   const enrichedTx = {
     ...parsedTx,

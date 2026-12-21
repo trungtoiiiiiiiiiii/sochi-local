@@ -18,6 +18,8 @@
     backups: [],
     has_demo_data: false,
     chartMode: 'daily',
+    historyMode: 'items',
+    historyPeriod: 'this_month',
     selectedCalendarDay: null,
     planTab: 'budgets',
     inboxFilter: 'pending',
@@ -1048,12 +1050,19 @@
   async function loadTransactions() {
     const params = new URLSearchParams();
     const month = $('filter-month').value;
+    const fromDate = $('filter-from-date')?.value || '';
+    const toDate = $('filter-to-date')?.value || '';
     const type = $('filter-type').value;
     const cat = $('filter-category').value;
     const source = $('filter-source').value;
     const search = $('filter-search').value.trim();
 
-    if (month) params.set('month', month);
+    if (fromDate || toDate) {
+      if (fromDate) params.set('from_date', fromDate);
+      if (toDate) params.set('to_date', toDate);
+    } else if (month) {
+      params.set('month', month);
+    }
     if (type) params.set('type', type);
     if (cat) params.set('category_id', cat);
     if (source) params.set('source', source);
@@ -1069,6 +1078,41 @@
     }
   }
 
+  function applyHistoryPeriodPreset(period) {
+    state.historyPeriod = period;
+    document.querySelectorAll('#history-period-presets [data-period]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.period === period);
+    });
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    if (period === 'today') {
+      const t = fmt(now);
+      $('filter-from-date').value = t;
+      $('filter-to-date').value = t;
+      $('filter-month').value = '';
+    } else if (period === '7d') {
+      const start = new Date(now.getTime() - 6 * 86400000);
+      $('filter-from-date').value = fmt(start);
+      $('filter-to-date').value = fmt(now);
+      $('filter-month').value = '';
+    } else if (period === 'this_month') {
+      $('filter-from-date').value = '';
+      $('filter-to-date').value = '';
+      $('filter-month').value = getCurrentMonthStr(now);
+    } else if (period === 'last_month') {
+      $('filter-from-date').value = '';
+      $('filter-to-date').value = '';
+      $('filter-month').value = shiftMonth(getCurrentMonthStr(now), -1);
+    } else {
+      $('filter-from-date').value = '';
+      $('filter-to-date').value = '';
+      $('filter-month').value = '';
+    }
+    loadTransactions();
+  }
+
   function formatDayHeading(dayStr) {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
@@ -1082,21 +1126,146 @@
 
   function renderTransactionsLedger() {
     const items = state.transactions;
-    const sumExp = items.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
-    const sumInc = items.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+    const expItems = items.filter((t) => t.type === 'expense');
+    const incItems = items.filter((t) => t.type === 'income');
+    const sumExp = expItems.reduce((a, b) => a + b.amount, 0);
+    const sumInc = incItems.reduce((a, b) => a + b.amount, 0);
+    const net = sumInc - sumExp;
+    const biggestExp = expItems.reduce((best, cur) => (cur.amount > (best?.amount || 0) ? cur : best), null);
 
     $('ledger-summary-bar').innerHTML = `
-      <span>Tìm thấy <b>${items.length}</b> giao dịch</span>
-      <span>Tổng chi: <b style="color:var(--danger)">-${formatVnd(sumExp)}</b></span>
-      <span>Tổng thu: <b style="color:var(--primary)">+${formatVnd(sumInc)}</b></span>
+      <div class="hkpi-card">
+        <div class="hkpi-label">Tổng các khoản Thu</div>
+        <div class="hkpi-val" style="color:var(--income)">+${formatVnd(sumInc)}</div>
+        <div class="hkpi-sub">${incItems.length} khoản thu</div>
+      </div>
+      <div class="hkpi-card">
+        <div class="hkpi-label">Tổng các khoản Chi</div>
+        <div class="hkpi-val" style="color:var(--expense)">-${formatVnd(sumExp)}</div>
+        <div class="hkpi-sub">${expItems.length} khoản chi</div>
+      </div>
+      <div class="hkpi-card">
+        <div class="hkpi-label">Chênh lệch Thu − Chi</div>
+        <div class="hkpi-val" style="color:${net >= 0 ? 'var(--primary)' : 'var(--expense)'}">${net >= 0 ? '+' : ''}${formatVnd(net)}</div>
+        <div class="hkpi-sub">Tổng cộng ${items.length} giao dịch</div>
+      </div>
+      <div class="hkpi-card">
+        <div class="hkpi-label">Khoản chi lớn nhất</div>
+        <div class="hkpi-val" style="color:var(--expense)">${biggestExp ? formatVnd(biggestExp.amount) : '0 ₫'}</div>
+        <div class="hkpi-sub">${biggestExp ? esc(biggestExp.note || biggestExp.category_name) : 'Chưa có khoản chi'}</div>
+      </div>
     `;
+
+    document.querySelectorAll('#history-view-tabs [data-history-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.historyMode === state.historyMode);
+    });
 
     const container = $('transactions-grouped-list');
     if (!items.length) {
-      container.innerHTML = '<div class="card empty-state">Không tìm thấy giao dịch phù hợp với bộ lọc.</div>';
+      container.innerHTML = '<div class="card empty-state">Không tìm thấy khoản thu/chi nào phù hợp với bộ lọc.</div>';
       return;
     }
 
+    if (state.historyMode === 'items') {
+      renderHistoryByItems(container, expItems, incItems, sumExp, sumInc);
+    } else if (state.historyMode === 'table') {
+      renderHistoryStatementTable(container, items);
+    } else {
+      renderHistoryTimeline(container, items);
+    }
+  }
+
+  function buildCategoryBreakdownHtml(list, total, type) {
+    if (!list.length) {
+      return `<div class="empty-state">Không có khoản ${type === 'income' ? 'thu' : 'chi'} nào trong giai đoạn này.</div>`;
+    }
+    const map = new Map();
+    for (const t of list) {
+      const key = t.category_id || 'other';
+      if (!map.has(key)) {
+        map.set(key, {
+          name: t.category_name || 'Khác',
+          icon: t.category_icon || 'dots',
+          color: t.category_color || '#64748b',
+          total: 0,
+          items: []
+        });
+      }
+      const g = map.get(key);
+      g.total += t.amount;
+      g.items.push(t);
+    }
+    const groups = Array.from(map.values()).sort((a, b) => b.total - a.total);
+    const sign = type === 'income' ? '+' : '-';
+    const amtColor = type === 'income' ? 'var(--income)' : 'var(--expense)';
+
+    return groups
+      .map((g) => {
+        const pct = total > 0 ? Math.round((g.total / total) * 100) : 0;
+        const rowsHtml = g.items
+          .map((t) => {
+            const dStr = (t.occurred_at || '').slice(5, 16);
+            const src = t.bank_name ? ` · ${esc(t.bank_name)}` : '';
+            return `
+              <div class="breakdown-mini-row" data-edit-tx="${t.id}">
+                <div class="breakdown-mini-left">
+                  <div class="breakdown-mini-note">${esc(t.note || g.name)}</div>
+                  <div class="breakdown-mini-meta">${esc(dStr)} · ${esc(t.wallet_name || '')}${src}</div>
+                </div>
+                <div class="breakdown-mini-amt" style="color:${amtColor}">${sign}${formatVnd(t.amount)}</div>
+              </div>
+            `;
+          })
+          .join('');
+
+        return `
+          <div class="breakdown-cat-group">
+            <div class="breakdown-cat-head">
+              <div class="breakdown-cat-left">
+                <div class="cat-bubble" style="width:32px;height:32px;background:${esc(g.color)}">${getIcon(g.icon)}</div>
+                <div>
+                  <div style="font-weight:800;font-size:0.9rem">${esc(g.name)} <span class="muted">(${g.items.length} khoản · ${pct}%)</span></div>
+                  <div class="legend-bar-track" style="width:140px;margin-top:4px">
+                    <div class="legend-bar-fill" style="width:${Math.max(pct, 4)}%;background:${esc(g.color)}"></div>
+                  </div>
+                </div>
+              </div>
+              <div style="font-weight:900;font-variant-numeric:tabular-nums;color:${amtColor}">${sign}${formatVnd(g.total)}</div>
+            </div>
+            <div class="breakdown-cat-items">${rowsHtml}</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderHistoryByItems(container, expItems, incItems, sumExp, sumInc) {
+    container.innerHTML = `
+      <div class="breakdown-columns">
+        <div class="breakdown-panel expense-panel">
+          <div class="card-head-row">
+            <div>
+              <h2 class="card-title">Đã chi những khoản gì?</h2>
+              <div class="muted">${expItems.length} khoản chi · Tổng <b style="color:var(--expense)">-${formatVnd(sumExp)}</b></div>
+            </div>
+          </div>
+          ${buildCategoryBreakdownHtml(expItems, sumExp, 'expense')}
+        </div>
+
+        <div class="breakdown-panel income-panel">
+          <div class="card-head-row">
+            <div>
+              <h2 class="card-title">Đã thu từ những khoản nào?</h2>
+              <div class="muted">${incItems.length} khoản thu · Tổng <b style="color:var(--income)">+${formatVnd(sumInc)}</b></div>
+            </div>
+          </div>
+          ${buildCategoryBreakdownHtml(incItems, sumInc, 'income')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHistoryTimeline(container, items) {
     const groups = new Map();
     for (const t of items) {
       const day = (t.occurred_at || '').slice(0, 10) || 'Không rõ ngày';
@@ -1125,6 +1294,43 @@
         `;
       })
       .join('');
+  }
+
+  function renderHistoryStatementTable(container, items) {
+    const rows = items
+      .map((t) => {
+        const dt = (t.occurred_at || '').slice(0, 16);
+        const src = t.source === 'gmail' ? `<span class="tag-pill gmail">${esc(t.bank_name || 'Gmail')}</span>` : '';
+        return `
+          <tr class="stmt-row" data-edit-tx="${t.id}">
+            <td style="white-space:nowrap;color:var(--text-muted);font-size:0.8rem">${esc(dt)}</td>
+            <td><strong>${esc(t.note || t.category_name || 'Giao dịch')}</strong></td>
+            <td><span class="tag-pill" style="border-color:${esc(t.category_color || '#64748b')}55;color:${esc(t.category_color || 'inherit')}">${esc(t.category_name || '')}</span></td>
+            <td>${esc(t.wallet_name || '')} ${src}</td>
+            <td class="num-col" style="color:var(--income)">${t.type === 'income' ? '+' + formatVnd(t.amount) : ''}</td>
+            <td class="num-col" style="color:var(--expense)">${t.type === 'expense' ? '-' + formatVnd(t.amount) : ''}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    container.innerHTML = `
+      <div class="statement-table-wrap">
+        <table class="statement-table">
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Khoản thu / chi (Nội dung)</th>
+              <th>Danh mục</th>
+              <th>Ví / Ngân hàng</th>
+              <th style="text-align:right">Thu (+)</th>
+              <th style="text-align:right">Chi (-)</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
   }
 
   // --- Edit Transaction Modal ---
@@ -1811,9 +2017,9 @@
       loadDashboard();
     });
 
-    // Click any transaction row to edit
+    // Click any transaction row, mini breakdown row, or statement table row to edit
     document.addEventListener('click', (e) => {
-      const row = e.target.closest('.tx-row[data-edit-tx]');
+      const row = e.target.closest('[data-edit-tx]');
       if (row) {
         openEditModal(parseInt(row.dataset.editTx, 10));
       }
@@ -1860,9 +2066,43 @@
       }
     });
 
-    // Transactions filter
+    // Transactions filter, period presets & 3-mode history switcher
     ['filter-month', 'filter-type', 'filter-category', 'filter-source'].forEach((id) => {
-      $(id).addEventListener('change', loadTransactions);
+      $(id).addEventListener('change', () => {
+        if (id === 'filter-month') {
+          $('filter-from-date').value = '';
+          $('filter-to-date').value = '';
+        }
+        loadTransactions();
+      });
+    });
+    ['filter-from-date', 'filter-to-date'].forEach((id) => {
+      $(id).addEventListener('change', () => {
+        $('filter-month').value = '';
+        document.querySelectorAll('#history-period-presets [data-period]').forEach((b) => b.classList.remove('active'));
+        loadTransactions();
+      });
+    });
+    $('history-period-presets').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-period]');
+      if (!btn) return;
+      applyHistoryPeriodPreset(btn.dataset.period);
+    });
+    $('history-view-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-history-mode]');
+      if (!btn) return;
+      state.historyMode = btn.dataset.historyMode;
+      renderTransactionsLedger();
+    });
+    // Auto-save Gmail enabled switch on direct toggle
+    $('set-gmail-enabled').addEventListener('change', async (e) => {
+      const on = e.target.checked;
+      if (on && !$('set-gmail-email').value.trim()) return;
+      try {
+        await api('/api/settings', { method: 'PUT', body: { gmail_enabled: on ? 'true' : 'false' } });
+        toast(on ? 'Đã bật tự động quét Gmail!' : 'Đã tạm tắt quét Gmail', 'info');
+        if (on) runManualGmailScan();
+      } catch {}
     });
     let searchTimer = null;
     $('filter-search').addEventListener('input', () => {

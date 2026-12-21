@@ -2449,3 +2449,235 @@ button {
   font-size: 0.84rem;
   font-weight: 700;
 }
+
+/* =========================================================
+   Detailed Income & Expense History (3-Mode Breakdown UI)
+   ========================================================= */
+
+.history-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.period-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.date-range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-mini {
+  width: 142px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+
+.history-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.hkpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px 15px;
+  box-shadow: var(--shadow-sm);
+}
+
+.hkpi-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.hkpi-val {
+  font-size: 1.18rem;
+  font-weight: 900;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hkpi-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+/* Mode 1: By-Item Breakdown (What did I spend on / receive from?) */
+.breakdown-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.breakdown-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.breakdown-panel.expense-panel {
+  border-top: 4px solid var(--expense);
+}
+
+.breakdown-panel.income-panel {
+  border-top: 4px solid var(--income);
+}
+
+.breakdown-cat-group {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface-2);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.breakdown-cat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.breakdown-cat-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.breakdown-cat-items {
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.breakdown-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.14s;
+  font-size: 0.85rem;
+}
+
+.breakdown-mini-row:hover {
+  background: var(--surface);
+}
+
+.breakdown-mini-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.breakdown-mini-note {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.breakdown-mini-meta {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.breakdown-mini-amt {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Mode 3: Detailed Statement Table */
+.statement-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-x: auto;
+  box-shadow: var(--shadow-sm);
+}
+
+.statement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.statement-table th {
+  text-align: left;
+  padding: 12px 14px;
+  background: linear-gradient(90deg, var(--primary-soft), var(--surface-2));
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.statement-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.statement-table tr.stmt-row {
+  cursor: pointer;
+  transition: background 0.13s;
+}
+
+.statement-table tr.stmt-row:hover {
+  background: var(--surface-2);
+}
+
+.statement-table .num-col {
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .history-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .breakdown-columns {
+    grid-template-columns: 1fr;
+  }
+  .date-mini {
+    width: 130px;
+  }
+}

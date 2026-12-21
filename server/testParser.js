@@ -61,6 +61,36 @@ const tests = [
       text: 'Mở thẻ ngay nhận quà tặng khuyến mãi 500,000 VND'
     },
     expect: null
+  },
+  {
+    name: '[QC] Vietcombank ad email should be ignored',
+    input: {
+      messageId: 't7',
+      from: 'info@vietcombank.com.vn',
+      subject: '[QC] Tiền gửi sinh lời - Đặc quyền mở thẻ tín dụng hạn mức đến 400 triệu',
+      text: 'Mở thẻ tín dụng ngay nhận 3,000,000 VND'
+    },
+    expect: null
+  },
+  {
+    name: 'VCB Digibank multiline HTML receipt extracts beneficiary + details',
+    input: {
+      messageId: 't8',
+      from: 'VCBDigibank@info.vietcombank.com.vn',
+      subject: 'Biên lai chuyển tiền qua tài khoản',
+      html: '<table><tr><td>Số tiền</td><td>84,000 VND</td></tr><tr><td>Tên người hưởng<br>Beneficiary Name</td><td>QUAN COM TAM SAIGON</td></tr><tr><td>Nội dung chuyển tiền<br>Details of Payment</td><td>Com trua van phong</td></tr></table>'
+    },
+    expect: { bank_name: 'Vietcombank', type: 'expense', amount: 84000, note: 'QUAN COM TAM SAIGON — Com trua van phong', suggested_category_id: 'cat_food' }
+  },
+  {
+    name: 'VPBank credit card alert maps to wallet_card',
+    input: {
+      messageId: 't9',
+      from: 'customercare@care.vpb.com.vn',
+      subject: 'VPBank xin thong bao bien dong so du The tin dung cua Quy khach',
+      text: 'Thay đổi số dư: -250,000 VND\nTại đơn vị: SHOPEE VN'
+    },
+    expect: { bank_name: 'VPBank', type: 'expense', amount: 250000, suggested_wallet_id: 'wallet_card', suggested_category_id: 'cat_shopping' }
   }
 ];
 

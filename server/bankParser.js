@@ -26,12 +26,19 @@ const BANK_SIGNATURES = [
 ];
 
 const IGNORE_SUBJECT_PATTERNS = [
+  /\[qc\]/i,
+  /quảng cáo/i,
   /\botp\b/i,
   /mã xác thực/i,
   /xác nhận đăng nhập/i,
   /khuyến mãi/i,
   /ưu đãi/i,
+  /đặc quyền/i,
+  /mở thẻ/i,
+  /tiền gửi sinh lời/i,
   /quà tặng/i,
+  /tặng ngay/i,
+  /hạn mức đến/i,
   /sao kê.*tháng/i,
   /newsletter/i,
   /cảnh báo đăng nhập/i,
@@ -190,9 +197,33 @@ function detectDirection(sign, subject, text) {
   return 'expense';
 }
 
+function extractFieldFromLines(lines, labelRegex) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!labelRegex.test(line)) continue;
+    // Check inline after colon/dash or after bilingual label
+    const inline = line.replace(labelRegex, '').replace(/^[\s:/\-|]+/, '').trim();
+    if (inline.length >= 2 && !/^(details of payment|beneficiary name|remarks?|description|merchant|tên người hưởng|nội dung)$/i.test(inline)) {
+      return inline.slice(0, 140);
+    }
+    // Otherwise look at the next 1-2 lines (for HTML table <td> layouts like VCB Digibank / VPBank)
+    for (let j = i + 1; j <= Math.min(i + 2, lines.length - 1); j++) {
+      const next = lines[j].trim();
+      if (!next) continue;
+      if (/^(details of payment|beneficiary name|credit account|debit account|remarks?|content|description|merchant|amount|transaction|ngân hàng hưởng|số tiền|phí)/i.test(next)) {
+        continue;
+      }
+      if (next.length >= 2 && !/^(vnd|vnđ|\d+[.,]\d+)$/i.test(next)) {
+        return next.slice(0, 140);
+      }
+    }
+  }
+  return '';
+}
+
 function extractNote(subject, text, bankName) {
   const notePatterns = [
-    /(?:nội dung giao dịch|nội dung chuyển tiền|nội dung chuyển khoản|nội dung|mô tả|diễn giải|đơn vị chấp nhận thẻ|người thụ hưởng|tên người nhận|details|remark|description|merchant)\s*(?:\/[^:\n]{1,30})?[:\-]\s*([^\n]{2,180})/i
+    /(?:nội dung giao dịch|nội dung chuyển tiền|nội dung chuyển khoản|nội dung|mô tả|diễn giải|đơn vị chấp nhận thẻ|tại đơn vị|details of payment|details|remark|description|merchant)\s*(?:\/[^:\n]{1,35})?[:\-]\s*([^\n]{2,180})/i
   ];
 
   for (const regex of notePatterns) {
@@ -204,6 +235,23 @@ function extractNote(subject, text, bankName) {
       }
     }
   }
+
+  // Multiline HTML table extraction (Vietcombank Digibank / VPBank / Techcombank receipts)
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const beneficiary = extractFieldFromLines(
+    lines,
+    /^(?:tên người hưởng|tên người thụ hưởng|người thụ hưởng|đơn vị thụ hưởng|đơn vị chấp nhận thẻ|tại đơn vị|beneficiary name|merchant)/i
+  );
+  const detail = extractFieldFromLines(
+    lines,
+    /^(?:nội dung chuyển tiền|nội dung giao dịch|nội dung chuyển khoản|nội dung|diễn giải|mô tả|details of payment|remarks?|description)/i
+  );
+
+  if (beneficiary && detail && !detail.toLowerCase().includes(beneficiary.toLowerCase())) {
+    return `${beneficiary} — ${detail}`.slice(0, 180);
+  }
+  if (detail) return detail.slice(0, 180);
+  if (beneficiary) return beneficiary.slice(0, 180);
 
   if (subject && subject.trim()) {
     return subject.trim().slice(0, 140);
@@ -276,6 +324,12 @@ function parseBankEmail({ messageId, from = '', subject = '', text = '', html = 
   const type = detectDirection(sign, subj, cleanText);
   const note = extractNote(subj, cleanText, bankName);
   const suggestedCategoryId = guessCategory(type, note, subj);
+  const isCreditCard = /thẻ tín dụng|the tin dung|credit card/i.test(`${subj}\n${cleanText.slice(0, 600)}`);
+  const suggestedWalletId = isCreditCard
+    ? 'wallet_card'
+    : bankName === 'MoMo' || bankName === 'ZaloPay'
+    ? 'wallet_ewallet'
+    : 'wallet_bank';
   const occurredDate = date ? new Date(date) : new Date();
   const pad = (n) => String(n).padStart(2, '0');
   const occurredAt = Number.isNaN(occurredDate.getTime())
@@ -292,6 +346,7 @@ function parseBankEmail({ messageId, from = '', subject = '', text = '', html = 
     type,
     amount,
     suggested_category_id: suggestedCategoryId,
+    suggested_wallet_id: suggestedWalletId,
     note,
     raw_snippet: rawSnippet,
     occurred_at: occurredAt

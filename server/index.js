@@ -137,6 +137,8 @@ app.get('/api/transactions', (req, res) => {
   try {
     const items = db.getTransactions({
       month: req.query.month,
+      from_date: req.query.from_date,
+      to_date: req.query.to_date,
       type: req.query.type,
       category_id: req.query.category_id,
       wallet_id: req.query.wallet_id,

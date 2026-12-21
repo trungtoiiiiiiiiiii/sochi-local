@@ -349,6 +349,14 @@ function getTransactions(filters = {}) {
     where.push("substr(t.occurred_at, 1, 7) = ?");
     params.push(filters.month);
   }
+  if (filters.from_date) {
+    where.push("substr(t.occurred_at, 1, 10) >= ?");
+    params.push(filters.from_date);
+  }
+  if (filters.to_date) {
+    where.push("substr(t.occurred_at, 1, 10) <= ?");
+    params.push(filters.to_date);
+  }
   if (filters.type && (filters.type === 'expense' || filters.type === 'income')) {
     where.push('t.type = ?');
     params.push(filters.type);

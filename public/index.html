@@ -38,7 +38,7 @@
         </button>
         <button class="nav-item" data-nav="transactions">
           <span class="icon-slot" data-icon="list"></span>
-          <span>Sổ giao dịch</span>
+          <span>Lịch sử Thu Chi</span>
         </button>
         <button class="nav-item" data-nav="inbox">
           <span class="icon-slot" data-icon="mail"></span>
@@ -413,12 +413,12 @@
         </div>
       </section>
 
-      <!-- VIEW 3: TRANSACTIONS LEDGER -->
+      <!-- VIEW 3: INCOME & EXPENSE HISTORY (3-Mode Detailed Breakdown) -->
       <section class="view hidden" id="view-transactions">
         <div class="page-header">
           <div>
-            <h1 class="page-title">Sổ giao dịch</h1>
-            <p class="page-subtitle">Tìm kiếm, lọc và chỉnh sửa toàn bộ lịch sử thu chi</p>
+            <h1 class="page-title">Lịch sử Thu &amp; Chi chi tiết</h1>
+            <p class="page-subtitle">Xem rõ bạn đã thu từ nguồn nào và chi cho những khoản gì theo từng giai đoạn</p>
           </div>
           <div class="header-controls">
             <button class="btn btn-outline" id="export-csv-btn">
@@ -432,13 +432,29 @@
           </div>
         </div>
 
+        <!-- Quick Period Presets + Custom Date Range -->
+        <div class="history-top-bar">
+          <div class="period-presets" id="history-period-presets">
+            <button type="button" class="tab-pill" data-period="today">Hôm nay</button>
+            <button type="button" class="tab-pill" data-period="7d">7 ngày qua</button>
+            <button type="button" class="tab-pill active" data-period="this_month">Tháng này</button>
+            <button type="button" class="tab-pill" data-period="last_month">Tháng trước</button>
+            <button type="button" class="tab-pill" data-period="all">Tất cả</button>
+          </div>
+          <div class="date-range-inputs">
+            <input type="date" id="filter-from-date" class="input-field date-mini" title="Từ ngày" />
+            <span class="muted">→</span>
+            <input type="date" id="filter-to-date" class="input-field date-mini" title="Đến ngày" />
+          </div>
+        </div>
+
         <div class="card filter-bar">
-          <input type="search" id="filter-search" class="input-field" placeholder="Tìm theo ghi chú, ngân hàng, danh mục..." />
+          <input type="search" id="filter-search" class="input-field" placeholder="Tìm theo tên khoản chi, người nhận, ngân hàng..." />
           <select id="filter-month" class="input-field"></select>
           <select id="filter-type" class="input-field">
-            <option value="">Tất cả loại</option>
-            <option value="expense">Chỉ Chi tiêu</option>
-            <option value="income">Chỉ Thu nhập</option>
+            <option value="">Tất cả Thu &amp; Chi</option>
+            <option value="expense">Chỉ Khoản Chi</option>
+            <option value="income">Chỉ Khoản Thu</option>
           </select>
           <select id="filter-category" class="input-field">
             <option value="">Tất cả danh mục</option>
@@ -451,7 +467,19 @@
           </select>
         </div>
 
-        <div class="ledger-summary-bar" id="ledger-summary-bar"></div>
+        <!-- Filtered Period KPI Summary -->
+        <div class="history-kpi-strip" id="ledger-summary-bar"></div>
+
+        <!-- 3-Mode View Switcher -->
+        <div class="history-mode-bar">
+          <div class="chart-mode-tabs" id="history-view-tabs">
+            <button type="button" class="chart-tab active" data-history-mode="items">Khoản thu / chi gì?</button>
+            <button type="button" class="chart-tab" data-history-mode="timeline">Theo từng ngày</button>
+            <button type="button" class="chart-tab" data-history-mode="table">Bảng sao kê</button>
+          </div>
+          <span class="muted">Bấm vào bất kỳ khoản nào để đổi tên ghi chú hoặc danh mục</span>
+        </div>
+
         <div id="transactions-grouped-list" class="grouped-ledger"></div>
       </section>
 

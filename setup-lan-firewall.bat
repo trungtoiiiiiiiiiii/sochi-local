@@ -12,7 +12,7 @@ if %errorlevel% neq 0 (
     exit /b
 )
 netsh advfirewall firewall delete rule name="SoChi Local (Port 3456)" >nul 2>&1
-netsh advfirewall firewall add rule name="SoChi Local (Port 3456)" dir=in action=allow protocol=TCP localport=3456 profile=private
+netsh advfirewall firewall add rule name="SoChi Local (Port 3456)" dir=in action=allow protocol=TCP localport=3456 profile=private,domain
 if %errorlevel% equ 0 (
     echo.
     echo [THANH CONG] Da mo cong 3456 cho mang Wi-Fi Private!
