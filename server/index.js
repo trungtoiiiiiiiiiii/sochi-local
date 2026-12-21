@@ -105,6 +105,7 @@ app.get('/api/bootstrap', async (req, res) => {
       goals: db.getSavingsGoals(),
       recurring: db.getRecurringItems(),
       debts: db.getDebts(),
+      reimbursements: db.getReimbursements(),
       transfers: db.getWalletTransfers(30),
       auto_rules: db.getAutoRules(),
       backups: db.listAutoBackups(),
@@ -419,6 +420,61 @@ app.delete('/api/debts/:id', (req, res) => {
   try {
     db.deleteDebt(parseInt(req.params.id, 10));
     notifier.broadcast('data_changed', { reason: 'debt_deleted' });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- Reimbursements / Split Group Expenses (Ứng trước / Chia tiền nhóm) ---
+app.get('/api/reimbursements', (req, res) => {
+  res.json({ items: db.getReimbursements() });
+});
+
+app.post('/api/reimbursements', (req, res) => {
+  try {
+    const item = db.createReimbursement(req.body || {});
+    notifier.broadcast('data_changed', { reason: 'reimbursement_created' });
+    res.status(201).json({ item });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/reimbursements/members/:memberId/toggle', (req, res) => {
+  try {
+    const status = req.body?.status === 'pending' ? 'pending' : 'paid';
+    const item = db.toggleReimbursementMember(
+      parseInt(req.params.memberId, 10),
+      status,
+      req.body?.paid_wallet_id || null
+    );
+    if (!item) return res.status(404).json({ error: 'Không tìm thấy thành viên' });
+    notifier.broadcast('data_changed', { reason: 'reimbursement_member_updated' });
+    res.json({ item });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/reimbursements/:id/mark-all-paid', (req, res) => {
+  try {
+    const item = db.markAllReimbursementMembersPaid(
+      parseInt(req.params.id, 10),
+      req.body?.paid_wallet_id || null
+    );
+    if (!item) return res.status(404).json({ error: 'Không tìm thấy khoản ứng trước' });
+    notifier.broadcast('data_changed', { reason: 'reimbursement_all_paid' });
+    res.json({ item });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/reimbursements/:id', (req, res) => {
+  try {
+    db.deleteReimbursement(parseInt(req.params.id, 10));
+    notifier.broadcast('data_changed', { reason: 'reimbursement_deleted' });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

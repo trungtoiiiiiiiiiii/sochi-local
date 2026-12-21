@@ -145,6 +145,29 @@ function initSchema() {
       rename_note TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS reimbursements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      total_paid INTEGER NOT NULL CHECK(total_paid > 0),
+      my_share INTEGER NOT NULL DEFAULT 0 CHECK(my_share >= 0),
+      wallet_id TEXT NOT NULL DEFAULT 'wallet_bank',
+      category_id TEXT NOT NULL DEFAULT 'cat_other_expense',
+      source_transaction_id INTEGER DEFAULT NULL,
+      occurred_at TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS reimbursement_members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reimbursement_id INTEGER NOT NULL REFERENCES reimbursements(id) ON DELETE CASCADE,
+      person_name TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK(amount > 0),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'paid')),
+      paid_at TEXT DEFAULT NULL,
+      paid_wallet_id TEXT DEFAULT NULL
+    );
   `);
 
   seedDefaults();
@@ -530,14 +553,16 @@ function getDashboardStats(monthStr) {
     });
   }
 
-  // Wallet balances (all-time net including internal wallet transfers)
+  // Wallet balances (all-time net including internal wallet transfers & upfront advances/reimbursements)
   const walletBalances = db.prepare(`
     SELECT w.id, w.name, w.icon, w.color, w.initial_balance,
            w.initial_balance
            + COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = w.id AND type = 'income'), 0)
            - COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = w.id AND type = 'expense'), 0)
            + COALESCE((SELECT SUM(amount) FROM wallet_transfers WHERE to_wallet_id = w.id), 0)
-           - COALESCE((SELECT SUM(amount) FROM wallet_transfers WHERE from_wallet_id = w.id), 0) AS balance,
+           - COALESCE((SELECT SUM(amount) FROM wallet_transfers WHERE from_wallet_id = w.id), 0)
+           - COALESCE((SELECT SUM(rm.amount) FROM reimbursement_members rm JOIN reimbursements r ON r.id = rm.reimbursement_id WHERE r.wallet_id = w.id), 0)
+           + COALESCE((SELECT SUM(rm.amount) FROM reimbursement_members rm WHERE rm.status = 'paid' AND rm.paid_wallet_id = w.id), 0) AS balance,
            COALESCE((SELECT SUM(amount) FROM transactions WHERE wallet_id = w.id AND type = 'expense' AND substr(occurred_at, 1, 7) = ?), 0) AS month_expense
     FROM wallets w
     ORDER BY w.sort_order ASC
@@ -656,6 +681,21 @@ function getDashboardStats(monthStr) {
     });
   }
 
+  // Pending reimbursements (upfront advances waiting for colleagues/friends to pay back)
+  const pendingReimb = db.prepare(`
+    SELECT COALESCE(SUM(amount), 0) AS pending_amount, COUNT(*) AS pending_people
+    FROM reimbursement_members
+    WHERE status = 'pending'
+  `).get();
+
+  if (pendingReimb.pending_people > 0) {
+    insights.unshift({
+      tone: 'warn',
+      title: `Đang ứng trước: ${fmtVnd(pendingReimb.pending_amount)}`,
+      text: `Còn ${pendingReimb.pending_people} người chưa chuyển lại. Vào Kế hoạch → Ứng trước để đánh dấu đã nhận.`
+    });
+  }
+
   if (openDebts.open_count > 0) {
     insights.push({
       tone: 'info',
@@ -692,6 +732,7 @@ function getDashboardStats(monthStr) {
     wallets: walletBalances,
     upcoming_bills_count: dueRecurring.length,
     open_debts: openDebts,
+    pending_reimbursements: pendingReimb,
     insights: insights.slice(0, 4)
   };
 }
@@ -1008,7 +1049,8 @@ function exportBackup() {
     wallet_transfers: db.prepare('SELECT * FROM wallet_transfers ORDER BY id ASC').all(),
     savings_goals: getSavingsGoals(),
     recurring_items: db.prepare('SELECT * FROM recurring_items ORDER BY id ASC').all(),
-    debts: getDebts()
+    debts: getDebts(),
+    reimbursements: getReimbursements()
   };
 }
 
@@ -1267,6 +1309,152 @@ function clearDemoData() {
   return { ok: true };
 }
 
+// --- Reimbursements / Split Group Expenses (Ứng trước / Chia tiền nhóm) ---
+function getReimbursements() {
+  const rows = db.prepare(`
+    SELECT r.*, c.name AS category_name, c.color AS category_color, w.name AS wallet_name
+    FROM reimbursements r
+    LEFT JOIN categories c ON r.category_id = c.id
+    LEFT JOIN wallets w ON r.wallet_id = w.id
+    ORDER BY r.occurred_at DESC, r.id DESC
+  `).all();
+
+  const memberStmt = db.prepare(`
+    SELECT m.*, w.name AS paid_wallet_name
+    FROM reimbursement_members m
+    LEFT JOIN wallets w ON m.paid_wallet_id = w.id
+    WHERE m.reimbursement_id = ?
+    ORDER BY CASE WHEN m.status = 'pending' THEN 0 ELSE 1 END, m.id ASC
+  `);
+
+  return rows.map((r) => {
+    const members = memberStmt.all(r.id);
+    const totalOwed = members.reduce((a, m) => a + m.amount, 0);
+    const collectedAmount = members.filter((m) => m.status === 'paid').reduce((a, m) => a + m.amount, 0);
+    const pendingAmount = totalOwed - collectedAmount;
+    const pendingCount = members.filter((m) => m.status === 'pending').length;
+    return {
+      ...r,
+      members,
+      total_owed: totalOwed,
+      collected_amount: collectedAmount,
+      pending_amount: pendingAmount,
+      pending_count: pendingCount
+    };
+  });
+}
+
+function createReimbursement(data) {
+  const title = String(data.title || '').trim().slice(0, 120);
+  const totalPaid = Math.round(Number(data.total_paid));
+  const myShare = Math.max(0, Math.round(Number(data.my_share) || 0));
+  const walletId = data.wallet_id || 'wallet_bank';
+  const categoryId = data.category_id || 'cat_other_expense';
+  const occurredAt = data.occurred_at ? String(data.occurred_at).replace('T', ' ').slice(0, 19) : formatLocalDateTime();
+  const note = String(data.note || '').trim().slice(0, 250);
+  const membersInput = Array.isArray(data.members) ? data.members : [];
+
+  if (!title) throw new Error('Vui lòng nhập tên khoản ứng trước (vd: Mua quà đồng nghiệp)');
+  if (!Number.isFinite(totalPaid) || totalPaid <= 0) throw new Error('Tổng số tiền ứng phải lớn hơn 0');
+  if (myShare > totalPaid) throw new Error('Phần của bạn không thể lớn hơn tổng số tiền đã trả');
+
+  const validMembers = membersInput
+    .map((m) => ({
+      person_name: String(m.person_name || '').trim().slice(0, 60),
+      amount: Math.round(Number(m.amount) || 0)
+    }))
+    .filter((m) => m.person_name && m.amount > 0);
+
+  if (validMembers.length === 0) {
+    throw new Error('Cần ít nhất 1 người cần chuyển tiền lại');
+  }
+
+  let linkedTxId = data.source_transaction_id ? parseInt(data.source_transaction_id, 10) : null;
+
+  if (linkedTxId) {
+    const existing = getTransactionById(linkedTxId);
+    if (existing) {
+      if (myShare > 0) {
+        const cleanNote = existing.note && existing.note.includes('Chia tiền')
+          ? existing.note
+          : `${title} (Phần của tôi · Chia tiền)`;
+        updateTransaction(linkedTxId, {
+          amount: myShare,
+          category_id: categoryId,
+          wallet_id: walletId,
+          note: cleanNote
+        });
+      } else {
+        deleteTransaction(linkedTxId);
+        linkedTxId = null;
+      }
+    } else {
+      linkedTxId = null;
+    }
+  } else if (myShare > 0) {
+    const created = createTransaction({
+      type: 'expense',
+      amount: myShare,
+      category_id: categoryId,
+      wallet_id: walletId,
+      note: `${title} (Phần của tôi · Chia tiền)`,
+      occurred_at: occurredAt,
+      source: 'manual'
+    });
+    linkedTxId = created.id;
+  }
+
+  const info = db.prepare(`
+    INSERT INTO reimbursements (title, total_paid, my_share, wallet_id, category_id, source_transaction_id, occurred_at, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(title, totalPaid, myShare, walletId, categoryId, linkedTxId, occurredAt, note);
+
+  const reimbId = Number(info.lastInsertRowid);
+  const insertMember = db.prepare(
+    'INSERT INTO reimbursement_members (reimbursement_id, person_name, amount, status) VALUES (?, ?, ?, ?)'
+  );
+  for (const m of validMembers) {
+    insertMember.run(reimbId, m.person_name, m.amount, 'pending');
+  }
+
+  return getReimbursements().find((r) => r.id === reimbId);
+}
+
+function toggleReimbursementMember(memberId, nextStatus = 'paid', paidWalletId = null) {
+  const member = db.prepare('SELECT * FROM reimbursement_members WHERE id = ?').get(memberId);
+  if (!member) return null;
+  const parent = db.prepare('SELECT * FROM reimbursements WHERE id = ?').get(member.reimbursement_id);
+  const walletToUse = paidWalletId || parent?.wallet_id || 'wallet_bank';
+
+  if (nextStatus === 'paid') {
+    db.prepare("UPDATE reimbursement_members SET status = 'paid', paid_at = ?, paid_wallet_id = ? WHERE id = ?").run(
+      formatLocalDateTime(),
+      walletToUse,
+      memberId
+    );
+  } else {
+    db.prepare("UPDATE reimbursement_members SET status = 'pending', paid_at = NULL, paid_wallet_id = NULL WHERE id = ?").run(
+      memberId
+    );
+  }
+  return getReimbursements().find((r) => r.id === member.reimbursement_id);
+}
+
+function markAllReimbursementMembersPaid(reimbursementId, paidWalletId = null) {
+  const parent = db.prepare('SELECT * FROM reimbursements WHERE id = ?').get(reimbursementId);
+  if (!parent) return null;
+  const walletToUse = paidWalletId || parent.wallet_id || 'wallet_bank';
+  db.prepare(
+    "UPDATE reimbursement_members SET status = 'paid', paid_at = COALESCE(paid_at, ?), paid_wallet_id = COALESCE(paid_wallet_id, ?) WHERE reimbursement_id = ? AND status = 'pending'"
+  ).run(formatLocalDateTime(), walletToUse, reimbursementId);
+  return getReimbursements().find((r) => r.id === reimbursementId);
+}
+
+function deleteReimbursement(id) {
+  const res = db.prepare('DELETE FROM reimbursements WHERE id = ?').run(id);
+  return res.changes > 0;
+}
+
 initSchema();
 
 module.exports = {
@@ -1316,6 +1504,11 @@ module.exports = {
   createDebt,
   settleDebt,
   deleteDebt,
+  getReimbursements,
+  createReimbursement,
+  toggleReimbursementMember,
+  markAllReimbursementMembersPaid,
+  deleteReimbursement,
   getAutoRules,
   createAutoRule,
   deleteAutoRule,

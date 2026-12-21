@@ -13,6 +13,8 @@
     goals: [],
     recurring: [],
     debts: [],
+    reimbursements: [],
+    reimbDraftMembers: [{ person_name: '', amount: '' }],
     transfers: [],
     auto_rules: [],
     backups: [],
@@ -247,6 +249,7 @@
       state.goals = data.goals || [];
       state.recurring = data.recurring || [];
       state.debts = data.debts || [];
+      state.reimbursements = data.reimbursements || [];
       state.transfers = data.transfers || [];
       state.auto_rules = data.auto_rules || [];
       state.backups = data.backups || [];
@@ -1352,6 +1355,9 @@
       .join('');
     $('edit-tx-wallet').value = tx.wallet_id;
 
+    const splitWrap = $('edit-tx-split-wrap');
+    if (splitWrap) splitWrap.classList.toggle('hidden', tx.type !== 'expense');
+
     $('edit-tx-modal').classList.remove('hidden');
   }
 
@@ -1532,6 +1538,9 @@
       .join('');
 
     // Update Planning Hub tab counts & active panel
+    const pendingReimbPeople = state.reimbursements.reduce((a, r) => a + (r.pending_count || 0), 0);
+    const rcEl = $('plan-reimburse-count');
+    if (rcEl) rcEl.textContent = String(pendingReimbPeople);
     $('plan-goals-count').textContent = String(state.goals.length);
     $('plan-recurring-count').textContent = String(state.recurring.length);
     const openDebtsCount = state.debts.filter((d) => d.status === 'open').length;
@@ -1544,10 +1553,171 @@
     const activePanel = $(`plan-panel-${state.planTab}`);
     if (activePanel) activePanel.classList.remove('hidden');
 
+    renderReimbursePanel();
     renderGoalsPanel();
     renderRecurringPanel();
     renderDebtsPanel();
     renderTransfersPanel();
+  }
+
+  function renderReimbursePanel() {
+    const expCats = state.categories.filter((c) => c.type === 'expense');
+    const cSel = $('reimb-category');
+    const wSel = $('reimb-wallet');
+    if (cSel) {
+      const prevC = cSel.value || 'cat_other_expense';
+      cSel.innerHTML = expCats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+      if (expCats.some((c) => c.id === prevC)) cSel.value = prevC;
+    }
+    if (wSel) {
+      const prevW = wSel.value || 'wallet_bank';
+      wSel.innerHTML = state.wallets.map((w) => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
+      if (state.wallets.some((w) => w.id === prevW)) wSel.value = prevW;
+    }
+
+    renderReimbDraftMembers();
+
+    const totalPendingAmt = state.reimbursements.reduce((a, r) => a + (r.pending_amount || 0), 0);
+    const totalPendingPeople = state.reimbursements.reduce((a, r) => a + (r.pending_count || 0), 0);
+    $('reimb-total-pending-pill').textContent =
+      totalPendingPeople > 0
+        ? `Chờ thu lại: ${formatVnd(totalPendingAmt)} (${totalPendingPeople} người)`
+        : 'Đã thu đủ hết!';
+
+    const list = $('reimbursements-list');
+    if (!state.reimbursements.length) {
+      list.innerHTML =
+        '<div class="empty-state">Chưa có khoản ứng trước / chia tiền nào.<br/>Mẹo: Bạn có thể nhập mới ở bên trái, hoặc bấm vào bất kỳ giao dịch nào trong Lịch sử Thu Chi → chọn <b>Tách thành Ứng trước</b>!</div>';
+      return;
+    }
+
+    list.innerHTML = state.reimbursements
+      .map((r) => {
+        const allPaid = r.pending_count === 0;
+        const pct = r.total_owed > 0 ? Math.round((r.collected_amount / r.total_owed) * 100) : 100;
+        const membersHtml = (r.members || [])
+          .map((m) => {
+            const isPaid = m.status === 'paid';
+            return `
+              <div class="reimb-check-row ${isPaid ? 'paid' : ''}">
+                <div class="reimb-check-left">
+                  <span class="reimb-check-name">${esc(m.person_name)}</span>
+                  <span class="muted">${isPaid ? `Đã nhận ${(m.paid_at || '').slice(5, 16)}` : 'Chưa chuyển lại'} · <b>${formatVnd(m.amount)}</b></span>
+                </div>
+                ${
+                  isPaid
+                    ? `<button type="button" class="btn btn-sm btn-outline" data-reimb-toggle="${m.id}" data-next-status="pending">Hoàn tác</button>`
+                    : `<button type="button" class="btn btn-sm btn-primary" data-reimb-toggle="${m.id}" data-next-status="paid">Đã nhận ✓</button>`
+                }
+              </div>
+            `;
+          })
+          .join('');
+
+        return `
+          <div class="reimb-card ${allPaid ? 'settled' : ''}">
+            <div class="goal-top">
+              <div>
+                <div class="goal-name">${esc(r.title)} ${allPaid ? '<span class="status-pill-ok">Thu đủ ✓</span>' : `<span class="status-pill-pending">Còn ${r.pending_count} người</span>`}</div>
+                <div class="muted">${esc((r.occurred_at || '').slice(0, 16))} · ${esc(r.wallet_name || '')} · Tổng trả: <b>${formatVnd(r.total_paid)}</b> · Phần của bạn: <b style="color:var(--expense)">${formatVnd(r.my_share)}</b></div>
+              </div>
+              <span class="budget-pct-badge" style="background:${allPaid ? 'var(--income)' : 'var(--warning)'}">${pct}%</span>
+            </div>
+            <div class="goal-amounts">Đã nhận lại: <b style="color:var(--income)">${formatVnd(r.collected_amount)}</b> <span class="muted">/ ${formatVnd(r.total_owed)}</span></div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%;background:${allPaid ? 'var(--income-grad)' : 'linear-gradient(90deg,#f59e0b,#10b981)'}"></div>
+            </div>
+            <div class="reimb-checklist">${membersHtml}</div>
+            <div class="btn-row" style="justify-content:space-between;margin-top:4px">
+              ${!allPaid ? `<button type="button" class="btn btn-sm btn-primary" data-reimb-all-paid="${r.id}">Đã nhận hết tất cả ✓</button>` : '<span></span>'}
+              <button type="button" class="btn btn-sm btn-danger-outline" data-del-reimb="${r.id}">Xóa</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderReimbDraftMembers() {
+    const wrap = $('reimb-members-editor');
+    if (!wrap) return;
+    wrap.innerHTML = state.reimbDraftMembers
+      .map(
+        (m, idx) => `
+        <div class="reimb-member-input-row" data-draft-idx="${idx}">
+          <input type="text" class="input-field reimb-m-name" placeholder="Tên người ${idx + 1} (vd: Lan)" value="${esc(m.person_name)}" />
+          <input type="number" class="input-field reimb-m-amt" placeholder="Số tiền (VND)" value="${m.amount || ''}" min="1000" step="1000" />
+          <button type="button" class="icon-btn reimb-m-del" title="Xóa dòng">&times;</button>
+        </div>
+      `
+      )
+      .join('');
+    updateReimbLiveSummary();
+  }
+
+  function updateReimbLiveSummary() {
+    const sumEl = $('reimb-live-summary');
+    if (!sumEl) return;
+    const total = Number($('reimb-total')?.value) || 0;
+    const myShare = Number($('reimb-my-share')?.value) || 0;
+    const othersSum = state.reimbDraftMembers.reduce((a, m) => a + (Number(m.amount) || 0), 0);
+    const diff = total - (myShare + othersSum);
+    const diffNote =
+      total > 0 && diff !== 0
+        ? ` · <span style="color:var(--warning)">Lệch tổng: ${diff > 0 ? '+' : ''}${formatVnd(diff)}</span>`
+        : total > 0
+        ? ' · <span style="color:var(--income)">Khớp tổng ✓</span>'
+        : '';
+    sumEl.innerHTML = `Phần thực chi của bạn: <b>${formatVnd(myShare)}</b> · Chờ mọi người chuyển lại: <b style="color:var(--primary)">${formatVnd(othersSum)}</b>${diffNote}`;
+  }
+
+  function autoSplitReimbursement() {
+    const total = Math.round(Number($('reimb-total').value) || 0);
+    if (total <= 0) {
+      toast('Nhập tổng số tiền bạn đã trả trước (vd: 604000)', 'error');
+      return;
+    }
+    const raw = ($('reimb-quick-names').value || '').trim();
+    let names = [];
+    if (/^\d+$/.test(raw)) {
+      const n = Math.min(Math.max(parseInt(raw, 10), 1), 30);
+      names = Array.from({ length: n }, (_, i) => `Người ${i + 1}`);
+    } else if (raw.length > 0) {
+      names = raw
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (state.reimbDraftMembers.length > 0) {
+      names = state.reimbDraftMembers.map((m, i) => m.person_name.trim() || `Người ${i + 1}`);
+    }
+
+    if (names.length === 0) {
+      toast('Nhập tên mọi người (vd: Lan, Minh, Hùng) hoặc gõ số người (vd: 5)', 'error');
+      return;
+    }
+
+    const includeMe = $('reimb-include-me').checked;
+    const divisor = includeMe ? names.length + 1 : names.length;
+    // Cleanly round each colleague's share down to nearest 1,000 VND
+    const perPerson = Math.floor(total / divisor / 1000) * 1000 || Math.round(total / divisor);
+
+    if (includeMe) {
+      const othersTotal = perPerson * names.length;
+      const myShare = Math.max(0, total - othersTotal);
+      $('reimb-my-share').value = myShare;
+      state.reimbDraftMembers = names.map((name) => ({ person_name: name, amount: perPerson }));
+    } else {
+      $('reimb-my-share').value = 0;
+      const base = perPerson;
+      const rem = total - base * names.length;
+      state.reimbDraftMembers = names.map((name, idx) => ({
+        person_name: name,
+        amount: idx === 0 ? base + rem : base
+      }));
+    }
+
+    renderReimbDraftMembers();
+    toast(`Đã chia đều cho ${names.length} người (${formatVnd(perPerson)}/người)!`, 'success');
   }
 
   function renderGoalsPanel() {
@@ -2592,6 +2762,144 @@
         loadBootstrap();
       } catch (err) {
         toast(err.message, 'error');
+      }
+    });
+
+    // Convert existing expense transaction into Upfront Split / Reimbursement
+    $('convert-tx-to-reimb-btn').addEventListener('click', () => {
+      const id = $('edit-tx-id').value;
+      const amount = $('edit-tx-amount').value;
+      const note = $('edit-tx-note').value.trim();
+      const catId = $('edit-tx-category').value;
+      const walletId = $('edit-tx-wallet').value;
+
+      $('edit-tx-modal').classList.add('hidden');
+      state.planTab = 'reimburse';
+      switchView('budgets');
+
+      $('reimb-source-tx-id').value = id;
+      $('reimb-title').value = note || 'Khoản ứng trước';
+      $('reimb-total').value = amount;
+      $('reimb-my-share').value = '0';
+      if ($('reimb-wallet')) $('reimb-wallet').value = walletId;
+      if ($('reimb-category')) $('reimb-category').value = catId;
+      $('reimb-source-tx-text').textContent = `Đang tách từ giao dịch #${id} (${formatVnd(amount)}) — tổng chi tháng sẽ tự cập nhật lại đúng phần của bạn!`;
+      $('reimb-source-tx-banner').classList.remove('hidden');
+      updateReimbLiveSummary();
+      $('reimb-quick-names').focus();
+    });
+
+    $('reimb-clear-source-btn').addEventListener('click', () => {
+      $('reimb-source-tx-id').value = '';
+      $('reimb-source-tx-banner').classList.add('hidden');
+    });
+
+    $('reimb-auto-split-btn').addEventListener('click', autoSplitReimbursement);
+    $('reimb-total').addEventListener('input', updateReimbLiveSummary);
+    $('reimb-my-share').addEventListener('input', updateReimbLiveSummary);
+
+    $('reimb-add-member-btn').addEventListener('click', () => {
+      state.reimbDraftMembers.push({ person_name: '', amount: '' });
+      renderReimbDraftMembers();
+    });
+
+    $('reimb-members-editor').addEventListener('input', (e) => {
+      const row = e.target.closest('.reimb-member-input-row');
+      if (!row) return;
+      const idx = parseInt(row.dataset.draftIdx, 10);
+      if (!state.reimbDraftMembers[idx]) return;
+      if (e.target.classList.contains('reimb-m-name')) {
+        state.reimbDraftMembers[idx].person_name = e.target.value;
+      } else if (e.target.classList.contains('reimb-m-amt')) {
+        state.reimbDraftMembers[idx].amount = e.target.value;
+      }
+      updateReimbLiveSummary();
+    });
+
+    $('reimb-members-editor').addEventListener('click', (e) => {
+      const del = e.target.closest('.reimb-m-del');
+      if (!del) return;
+      const row = del.closest('.reimb-member-input-row');
+      const idx = parseInt(row.dataset.draftIdx, 10);
+      state.reimbDraftMembers.splice(idx, 1);
+      if (state.reimbDraftMembers.length === 0) {
+        state.reimbDraftMembers.push({ person_name: '', amount: '' });
+      }
+      renderReimbDraftMembers();
+    });
+
+    $('add-reimb-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const members = state.reimbDraftMembers
+          .map((m) => ({ person_name: String(m.person_name || '').trim(), amount: Number(m.amount) || 0 }))
+          .filter((m) => m.person_name && m.amount > 0);
+        await api('/api/reimbursements', {
+          method: 'POST',
+          body: {
+            title: $('reimb-title').value.trim(),
+            total_paid: Number($('reimb-total').value),
+            my_share: Number($('reimb-my-share').value) || 0,
+            wallet_id: $('reimb-wallet').value,
+            category_id: $('reimb-category').value,
+            source_transaction_id: $('reimb-source-tx-id').value || null,
+            members
+          }
+        });
+        $('reimb-source-tx-id').value = '';
+        $('reimb-source-tx-banner').classList.add('hidden');
+        $('reimb-title').value = '';
+        $('reimb-total').value = '';
+        $('reimb-my-share').value = '0';
+        $('reimb-quick-names').value = '';
+        state.reimbDraftMembers = [{ person_name: '', amount: '' }];
+        toast('Đã tạo khoản Ứng trước / Chia tiền nhóm!', 'success');
+        loadBootstrap();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
+    $('reimbursements-list').addEventListener('click', async (e) => {
+      const toggleBtn = e.target.closest('[data-reimb-toggle]');
+      if (toggleBtn) {
+        const nextStatus = toggleBtn.dataset.nextStatus;
+        try {
+          await api(`/api/reimbursements/members/${toggleBtn.dataset.reimbToggle}/toggle`, {
+            method: 'POST',
+            body: { status: nextStatus }
+          });
+          toast(nextStatus === 'paid' ? 'Đã đánh dấu nhận lại tiền ✓' : 'Đã hoàn tác về chờ nhận', 'success');
+          loadBootstrap();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+        return;
+      }
+      const allBtn = e.target.closest('[data-reimb-all-paid]');
+      if (allBtn) {
+        try {
+          await api(`/api/reimbursements/${allBtn.dataset.reimbAllPaid}/mark-all-paid`, {
+            method: 'POST',
+            body: {}
+          });
+          toast('🎉 Đã đánh dấu nhận đủ tiền từ tất cả mọi người!', 'success');
+          loadBootstrap();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-reimb]');
+      if (delBtn) {
+        if (!confirm('Xóa hồ sơ ứng trước này?')) return;
+        try {
+          await api(`/api/reimbursements/${delBtn.dataset.delReimb}`, { method: 'DELETE' });
+          toast('Đã xóa khoản ứng trước', 'info');
+          loadBootstrap();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
       }
     });
 

@@ -532,10 +532,90 @@
 
         <div class="inbox-tabs plan-tabs" id="plan-sub-tabs">
           <button class="tab-pill active" data-plan-tab="budgets">Ngân sách &amp; Mẫu</button>
+          <button class="tab-pill" data-plan-tab="reimburse">Ứng trước / Chia tiền (<span id="plan-reimburse-count">0</span>)</button>
           <button class="tab-pill" data-plan-tab="goals">Hũ tiết kiệm (<span id="plan-goals-count">0</span>)</button>
           <button class="tab-pill" data-plan-tab="recurring">Chi định kỳ (<span id="plan-recurring-count">0</span>)</button>
           <button class="tab-pill" data-plan-tab="debts">Sổ Vay / Nợ (<span id="plan-debts-count">0</span>)</button>
           <button class="tab-pill" data-plan-tab="transfers">Chuyển ví</button>
+        </div>
+
+        <!-- Plan Panel: Reimbursements / Upfront Split (Ứng trước / Chia tiền nhóm) -->
+        <div class="plan-panel hidden" id="plan-panel-reimburse">
+          <div class="two-col-grid">
+            <div class="card">
+              <h2 class="card-title mb-12">Tạo khoản Ứng trước / Chia tiền nhóm</h2>
+              <p class="muted mb-12">Bạn bỏ tiền trước (mua quà, ăn trưa, đi chơi...) — <b>Tổng chi tháng chỉ tính đúng phần của bạn</b>, ví ngân hàng tự cân khi từng người chuyển lại!</p>
+
+              <div class="guide-box hidden" id="reimb-source-tx-banner">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span id="reimb-source-tx-text">Đang tách từ giao dịch có sẵn</span>
+                  <button type="button" class="btn-link" id="reimb-clear-source-btn">Hủy liên kết</button>
+                </div>
+              </div>
+
+              <form id="add-reimb-form">
+                <input type="hidden" id="reimb-source-tx-id" value="" />
+                <div class="form-group">
+                  <label>Tên khoản ứng trước</label>
+                  <input type="text" id="reimb-title" class="input-field" placeholder="vd: Mua quà sinh nhật đồng nghiệp, Ăn trưa nhóm..." required maxlength="120" />
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Tổng tiền bạn đã trả (VND)</label>
+                    <input type="number" id="reimb-total" class="input-field" placeholder="604000" required min="1000" step="1000" />
+                  </div>
+                  <div class="form-group">
+                    <label>Phần thực chi của bạn (VND)</label>
+                    <input type="number" id="reimb-my-share" class="input-field" value="0" min="0" step="1000" />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label>Ví đã ứng tiền</label>
+                    <select id="reimb-wallet" class="input-field"></select>
+                  </div>
+                  <div class="form-group">
+                    <label>Danh mục (cho phần của bạn)</label>
+                    <select id="reimb-category" class="input-field"></select>
+                  </div>
+                </div>
+
+                <label class="checkbox-row mb-12">
+                  <input type="checkbox" id="reimb-include-me" checked />
+                  <span>Có tính phần của tôi khi bấm "Chia đều tự động" (bỏ tích nếu ứng hộ 100%)</span>
+                </label>
+
+                <!-- Quick Equal Split Helper -->
+                <div class="reimb-splitter-box">
+                  <div class="form-group" style="margin-bottom:8px">
+                    <label>Chia nhanh: nhập tên mọi người cách nhau dấu phẩy (hoặc số người, vd: 5)</label>
+                    <div class="input-with-btn">
+                      <input type="text" id="reimb-quick-names" class="input-field" placeholder="vd: Lan, Minh, Hùng, Trang, Nam  hoặc gõ số 5" />
+                      <button type="button" class="btn btn-outline" id="reimb-auto-split-btn">Chia đều</button>
+                    </div>
+                  </div>
+                  <div id="reimb-members-editor" class="reimb-members-editor"></div>
+                  <button type="button" class="btn-link" id="reimb-add-member-btn" style="margin-top:6px">+ Thêm 1 người</button>
+                </div>
+
+                <div class="reimb-live-summary" id="reimb-live-summary">
+                  Phần của bạn: <b>0 ₫</b> · Chờ mọi người chuyển lại: <b>0 ₫</b>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block mt-12">Lưu khoản Ứng trước / Chia tiền</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head-row">
+                <h2 class="card-title">Checklist chờ chuyển tiền lại</h2>
+                <span class="muted" id="reimb-total-pending-pill"></span>
+              </div>
+              <div id="reimbursements-list" class="goals-list"></div>
+            </div>
+          </div>
         </div>
 
         <!-- Plan Panel 1: Budgets & Templates -->
@@ -1120,6 +1200,11 @@
         <div class="form-group">
           <label>Ghi chú</label>
           <input type="text" id="edit-tx-note" class="input-field" maxlength="250" />
+        </div>
+        <div id="edit-tx-split-wrap" class="mb-12">
+          <button type="button" class="btn btn-outline btn-block" id="convert-tx-to-reimb-btn">
+            ⇄ Tách thành Ứng trước / Chia tiền nhóm (không đội tổng chi)
+          </button>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-danger-outline" id="delete-tx-btn">Xóa giao dịch</button>

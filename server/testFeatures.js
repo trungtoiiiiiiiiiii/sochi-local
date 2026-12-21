@@ -138,7 +138,51 @@ async function run() {
   await fetch(`${base}/api/categories/${cCat.category.id}`, { method: 'DELETE' });
   await fetch(`${base}/api/wallets/${cWal.wallet.id}`, { method: 'DELETE' });
 
-  console.log('ALL FULL-SYSTEM E2E TESTS PASSED & CLEANED UP!');
+  // 4. Exact Upfront Advance / Split Reimbursement accounting test (604k colleague gift scenario!)
+  const s0 = await (await fetch(base + '/api/stats')).json();
+  const bankBefore = s0.wallets.find((w) => w.id === 'wallet_bank').balance;
+  const expBefore = s0.total_expense;
+  const incBefore = s0.total_income;
+
+  const reimb = await post('/api/reimbursements', {
+    title: 'Test Qua dong nghiep 604k',
+    total_paid: 604000,
+    my_share: 104000,
+    wallet_id: 'wallet_bank',
+    category_id: 'cat_shopping',
+    members: [
+      { person_name: 'Lan', amount: 100000 },
+      { person_name: 'Minh', amount: 100000 },
+      { person_name: 'Hung', amount: 100000 },
+      { person_name: 'Trang', amount: 100000 },
+      { person_name: 'Nam', amount: 100000 }
+    ]
+  });
+
+  const s1 = await (await fetch(base + '/api/stats')).json();
+  const bankAfterAdvance = s1.wallets.find((w) => w.id === 'wallet_bank').balance;
+  assert.strictEqual(s1.total_expense - expBefore, 104000, 'Monthly expense must count ONLY my_share (104k)');
+  assert.strictEqual(bankBefore - bankAfterAdvance, 604000, 'Bank balance must reflect full 604k paid upfront');
+
+  // 1 colleague pays back 100k
+  await post(`/api/reimbursements/members/${reimb.item.members[0].id}/toggle`, { status: 'paid' });
+  const s2 = await (await fetch(base + '/api/stats')).json();
+  assert.strictEqual(s2.wallets.find((w) => w.id === 'wallet_bank').balance - bankAfterAdvance, 100000, 'Bank balance recovers 100k');
+
+  // Remaining 4 colleagues pay back
+  const allPaid = await post(`/api/reimbursements/${reimb.item.id}/mark-all-paid`, {});
+  assert.strictEqual(allPaid.item.pending_count, 0);
+  const s3 = await (await fetch(base + '/api/stats')).json();
+  assert.strictEqual(bankBefore - s3.wallets.find((w) => w.id === 'wallet_bank').balance, 104000, 'Final net wallet impact must equal my_share (104k)');
+  assert.strictEqual(s3.total_income, incBefore, 'Repayments must NOT inflate monthly income');
+
+  // Cleanup test reimbursement & linked my_share transaction
+  await fetch(`${base}/api/reimbursements/${reimb.item.id}`, { method: 'DELETE' });
+  if (reimb.item.source_transaction_id) {
+    await fetch(`${base}/api/transactions/${reimb.item.source_transaction_id}`, { method: 'DELETE' });
+  }
+
+  console.log('ALL FULL-SYSTEM E2E TESTS (INCLUDING 604K SPLIT REIMBURSEMENT) PASSED & CLEANED UP!');
 }
 
 run().catch((err) => {
