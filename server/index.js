@@ -709,6 +709,14 @@ const server = app.listen(PORT, HOST, () => {
   setInterval(() => db.runAutoBackup(), 12 * 60 * 60 * 1000);
 });
 
+process.on('uncaughtException', (err) => {
+  console.error('[SoChi Warning] Uncaught exception:', err?.message || err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[SoChi Warning] Unhandled rejection:', reason?.message || reason);
+});
+
 process.on('SIGINT', () => {
   gmailScanner.stopPolling();
   server.close(() => process.exit(0));

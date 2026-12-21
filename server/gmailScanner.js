@@ -8,7 +8,7 @@ let pollTimer = null;
 let isScanning = false;
 
 function createImapClient(email, appPassword) {
-  return new ImapFlow({
+  const client = new ImapFlow({
     host: 'imap.gmail.com',
     port: 993,
     secure: true,
@@ -20,6 +20,9 @@ function createImapClient(email, appPassword) {
     connectionTimeout: 15000,
     greetingTimeout: 10000
   });
+  // Prevent unhandled 'error' EventEmitter crashes when Wi-Fi drops or laptop sleeps
+  client.on('error', () => {});
+  return client;
 }
 
 function friendlyImapError(err) {
