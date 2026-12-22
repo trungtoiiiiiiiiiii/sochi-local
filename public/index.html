@@ -69,17 +69,6 @@
           </div>
         </button>
 
-        <div class="palette-picker" id="sidebar-palette-picker" title="Đổi bảng màu giao diện">
-          <span class="palette-label">Màu chủ đạo</span>
-          <div class="palette-dots">
-            <button type="button" class="palette-dot active" data-palette="emerald" style="--dot:#059669;--dot2:#06b6d4" title="Ngọc lục bảo"></button>
-            <button type="button" class="palette-dot" data-palette="indigo" style="--dot:#4f46e5;--dot2:#9333ea" title="Tím hoàng gia"></button>
-            <button type="button" class="palette-dot" data-palette="ocean" style="--dot:#0284c7;--dot2:#2563eb" title="Đại dương"></button>
-            <button type="button" class="palette-dot" data-palette="sunset" style="--dot:#ea580c;--dot2:#e11d48" title="Hoàng hôn"></button>
-            <button type="button" class="palette-dot" data-palette="gold" style="--dot:#d97706;--dot2:#eab308" title="Vàng ánh kim"></button>
-          </div>
-        </div>
-
         <div class="sidebar-tools">
           <button class="icon-btn" id="privacy-toggle-btn" title="Ẩn / Hiện số tiền (Chế độ riêng tư)">
             <span class="icon-slot" data-icon="eye"></span>
@@ -138,12 +127,12 @@
         <div class="quick-container">
           <!-- Smart 1-Line Vietnamese Input -->
           <form class="nlp-bar" id="quick-nlp-form">
-            <span class="icon-slot nlp-icon" data-icon="sparkles"></span>
+            <span class="icon-slot nlp-icon" data-icon="plus"></span>
             <input
               type="text"
               id="quick-nlp-input"
               class="nlp-input"
-              placeholder='Gõ 1 câu để ghi ngay: "ăn trưa 50k", "cafe 35k momo", "nhận lương 20tr"...'
+              placeholder='Gõ nhanh 1 dòng: "ăn trưa 50k", "cafe 35k momo", "nhận lương 20tr"...'
               autocomplete="off"
             />
             <button type="submit" class="btn btn-primary btn-sm">Ghi ngay</button>
@@ -250,28 +239,24 @@
               <span class="month-label" id="current-month-label">Tháng 12 / 2026</span>
               <button class="icon-btn" id="next-month-btn" title="Tháng sau">›</button>
             </div>
-            <button class="btn btn-outline desktop-only" id="dash-qr-btn">
-              <span class="icon-slot" data-icon="qr"></span>
-              <span>Mở trên điện thoại</span>
-            </button>
             <button class="btn btn-primary desktop-only" data-nav="quick">
               <span class="icon-slot" data-icon="plus"></span>
-              <span>Ghi nhanh</span>
+              <span>Ghi chi tiêu</span>
             </button>
           </div>
         </div>
 
-        <!-- Smart 1-Line Quick Entry right on PC Dashboard -->
+        <!-- Quick 1-Line Entry right on PC Dashboard -->
         <form class="nlp-bar dash-nlp-bar" id="dash-nlp-form">
-          <span class="icon-slot nlp-icon" data-icon="sparkles"></span>
+          <span class="icon-slot nlp-icon" data-icon="plus"></span>
           <input
             type="text"
             id="dash-nlp-input"
             class="nlp-input"
-            placeholder='Ghi siêu nhanh bằng 1 câu (Enter để lưu): "phở bò 45k", "đổ xăng 70k tiền mặt", "nhận thưởng 2tr"...'
+            placeholder='Ghi nhanh (Enter để lưu): "phở bò 45k", "đổ xăng 70k tiền mặt", "nhận thưởng 2tr"...'
             autocomplete="off"
           />
-          <button type="submit" class="btn btn-primary btn-sm">Ghi nhanh ↵</button>
+          <button type="submit" class="btn btn-primary btn-sm">Ghi nhanh</button>
         </form>
 
         <!-- Demo Data Active Banner -->
@@ -334,7 +319,7 @@
           <div class="kpi-card kpi-net">
             <div class="kpi-head">
               <div class="kpi-label">Cân đối thu - chi</div>
-              <span class="kpi-icon"><span class="icon-slot" data-icon="sparkles"></span></span>
+              <span class="kpi-icon"><span class="icon-slot" data-icon="briefcase"></span></span>
             </div>
             <div class="kpi-value" id="kpi-net">0 ₫</div>
             <div class="kpi-meta" id="kpi-net-meta">Trong tháng đang xem</div>
@@ -366,7 +351,56 @@
           </div>
         </div>
 
-        <!-- Charts Grid -->
+        <!-- Compact 1-by-1 Rapid Triage Bar for Unclassified Transfers -->
+        <div class="card unclassified-card hidden" id="dash-unclassified-card">
+          <div class="uc-triage-bar">
+            <div class="uc-triage-summary">
+              <span class="uc-triage-badge" id="dash-unclassified-badge">0</span>
+              <div>
+                <div class="uc-triage-title" id="dash-unclassified-title">Khoản chi chưa rõ mục đích</div>
+                <div class="muted" id="dash-unclassified-sub">Ghi nhanh mục đích từng khoản (mất ~3 giây/khoản) để sổ chi chính xác</div>
+              </div>
+            </div>
+            <div class="uc-triage-nav">
+              <button type="button" class="btn btn-outline btn-sm hidden" id="dash-uc-prev-btn" title="Khoản trước">‹</button>
+              <span class="uc-triage-step hidden" id="dash-uc-step">1 / 1</span>
+              <button type="button" class="btn btn-outline btn-sm hidden" id="dash-uc-next-btn" title="Khoản tiếp">›</button>
+              <button type="button" class="btn btn-outline btn-sm" id="dash-unclassified-toggle-btn">Mở phân loại</button>
+            </div>
+          </div>
+          <div class="unclassified-list hidden" id="dash-unclassified-list"></div>
+        </div>
+
+        <!-- Core Purpose Centerpiece: "Tiền tháng này chi vào việc gì?" + Donut -->
+        <div class="purpose-hero-grid">
+          <div class="card purpose-card" id="dash-purpose-card" style="margin-bottom:0">
+            <div class="card-head-row" style="flex-wrap:wrap">
+              <div>
+                <h2 class="card-title">Tiền tháng này chi vào việc gì?</h2>
+                <div class="muted" id="dash-purpose-subtitle">Chi tiết từng khoản chi, người nhận và tỷ trọng</div>
+              </div>
+              <div class="chart-mode-tabs" id="dash-purpose-sort">
+                <button type="button" class="chart-tab active" data-purpose-sort="amount">Lớn nhất</button>
+                <button type="button" class="chart-tab" data-purpose-sort="recent">Mới nhất</button>
+              </div>
+            </div>
+            <div class="purpose-filter-bar" id="dash-purpose-filters"></div>
+            <div class="purpose-list" id="dash-purpose-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <h2 class="card-title">Cơ cấu chi tiêu</h2>
+              <span class="muted">Bấm danh mục để lọc</span>
+            </div>
+            <div class="donut-layout donut-stacked">
+              <div class="donut-wrap" id="category-donut-container"></div>
+              <div class="donut-legend" id="category-legend-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Row: Spending Rhythm Chart + Wallets -->
         <div class="charts-grid">
           <div class="card">
             <div class="card-head-row" style="flex-wrap:wrap">
@@ -383,33 +417,37 @@
 
           <div class="card">
             <div class="card-head-row">
-              <h2 class="card-title">Cơ cấu danh mục</h2>
-              <span class="muted">Chi tiêu</span>
-            </div>
-            <div class="donut-layout">
-              <div class="donut-wrap" id="category-donut-container"></div>
-              <div class="donut-legend" id="category-legend-container"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Grid: Wallets + Recent Transactions -->
-        <div class="bottom-grid">
-          <div class="card">
-            <div class="card-head-row">
               <h2 class="card-title">Ví &amp; Tài khoản</h2>
               <button class="btn-link" id="open-transfer-tab-btn">Chuyển ví ⇄</button>
             </div>
             <div class="wallets-list" id="dash-wallets-list"></div>
           </div>
+        </div>
 
-          <div class="card">
-            <div class="card-head-row">
-              <h2 class="card-title">Giao dịch gần đây</h2>
-              <button class="btn-link" data-nav="transactions">Xem tất cả →</button>
+        <!-- My Open Debts Widget (VPBank Credit Card, Shopee SPayLater & Loans) -->
+        <div class="card dash-debts-card" id="dash-my-debts-card" style="margin-bottom:16px">
+          <div class="card-head-row" style="flex-wrap:wrap">
+            <div>
+              <h2 class="card-title">Các khoản tôi đang nợ</h2>
+              <div class="muted" id="dash-debts-subtitle">Theo dõi dư nợ Thẻ tín dụng VPBank, Shopee SPayLater &amp; các khoản vay cần trả</div>
             </div>
-            <div class="tx-list" id="dash-recent-list"></div>
+            <div class="btn-row" style="align-items:center">
+              <span class="debt-total-badge" id="dash-debts-total-pill">Đang nợ: 0 ₫</span>
+              <button type="button" class="btn btn-outline btn-sm" data-quick-debt="vpbank">+ Nợ Thẻ VPBank</button>
+              <button type="button" class="btn btn-outline btn-sm" data-quick-debt="spaylater">+ Nợ SPayLater</button>
+              <button type="button" class="btn-link" id="open-debts-tab-btn">Sổ Vay / Nợ →</button>
+            </div>
           </div>
+          <div class="dash-debts-list" id="dash-my-debts-list"></div>
+        </div>
+
+        <!-- Recent Activity (compact full-width footer card) -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="card-title">Giao dịch gần đây</h2>
+            <button class="btn-link" data-nav="transactions">Xem toàn bộ sổ thu chi →</button>
+          </div>
+          <div class="tx-list" id="dash-recent-list"></div>
         </div>
       </section>
 
@@ -760,14 +798,19 @@
         <div class="plan-panel hidden" id="plan-panel-debts">
           <div class="two-col-grid">
             <div class="card">
-              <h2 class="card-title mb-12">Ghi khoản Vay / Cho vay mới</h2>
+              <h2 class="card-title mb-12">Ghi khoản Nợ / Thẻ tín dụng / Cho vay</h2>
+              <div class="btn-row mb-12" id="debt-preset-buttons">
+                <button type="button" class="chip-btn" data-debt-preset="vpbank">💳 Thẻ tín dụng VPBank</button>
+                <button type="button" class="chip-btn" data-debt-preset="spaylater">🛍️ Shopee SPayLater</button>
+                <button type="button" class="chip-btn" data-debt-preset="lend">🤝 Cho vay / Chia bill</button>
+              </div>
               <form id="add-debt-form">
                 <div class="form-row-2">
                   <div class="form-group">
                     <label>Loại khoản</label>
                     <select id="debt-direction" class="input-field">
-                      <option value="lend">Cho vay (Người ta nợ mình)</option>
-                      <option value="borrow">Đi vay (Mình nợ người ta)</option>
+                      <option value="borrow">Khoản tôi đang nợ (Thẻ, SPayLater, Đi vay)</option>
+                      <option value="lend">Cho vay (Người khác nợ mình)</option>
                     </select>
                   </div>
                   <div class="form-group">
@@ -777,19 +820,19 @@
                 </div>
                 <div class="form-row-2">
                   <div class="form-group">
-                    <label>Tên người</label>
-                    <input type="text" id="debt-person" class="input-field" placeholder="vd: Minh Anh, Tuấn..." required maxlength="80" />
+                    <label>Tên khoản nợ / Người</label>
+                    <input type="text" id="debt-person" class="input-field" placeholder="vd: Thẻ tín dụng VPBank, Shopee SPayLater..." required maxlength="80" />
                   </div>
                   <div class="form-group">
-                    <label>Hạn trả (tùy chọn)</label>
+                    <label>Hạn thanh toán (tùy chọn)</label>
                     <input type="date" id="debt-due" class="input-field" />
                   </div>
                 </div>
                 <div class="form-group">
                   <label>Ghi chú</label>
-                  <input type="text" id="debt-note" class="input-field" placeholder="vd: Chia tiền ăn tối, tạm ứng..." maxlength="200" />
+                  <input type="text" id="debt-note" class="input-field" placeholder="vd: Sao kê tháng 12, kỳ trả góp 2/6..." maxlength="200" />
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">Thêm vào Sổ Vay/Nợ</button>
+                <button type="submit" class="btn btn-primary btn-block">Thêm vào Sổ Nợ</button>
               </form>
             </div>
 
@@ -1198,12 +1241,15 @@
           <input type="datetime-local" id="edit-tx-date" class="input-field" required />
         </div>
         <div class="form-group">
-          <label>Ghi chú</label>
-          <input type="text" id="edit-tx-note" class="input-field" maxlength="250" />
+          <label>Chi vào việc gì? (Mục đích / Ghi chú)</label>
+          <input type="text" id="edit-tx-note" class="input-field" placeholder="vd: Ăn trưa với team, Trả thẻ tín dụng, Tiền nhà..." maxlength="250" />
         </div>
-        <div id="edit-tx-split-wrap" class="mb-12">
+        <div id="edit-tx-split-wrap" class="mb-12" style="display:flex;flex-direction:column;gap:8px">
+          <button type="button" class="btn btn-outline btn-block" id="convert-tx-to-transfer-btn">
+            ⇄ Đổi thành Chuyển ví / Trả thẻ (không tính vào tổng chi)
+          </button>
           <button type="button" class="btn btn-outline btn-block" id="convert-tx-to-reimb-btn">
-            ⇄ Tách thành Ứng trước / Chia tiền nhóm (không đội tổng chi)
+            Tách thành Ứng trước / Chia tiền nhóm (không đội tổng chi)
           </button>
         </div>
         <div class="modal-actions">

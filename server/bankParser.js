@@ -197,20 +197,40 @@ function detectDirection(sign, subject, text) {
   return 'expense';
 }
 
+function cleanExtractedField(val) {
+  if (!val) return '';
+  return String(val)
+    .replace(/\s+(?:tên ngân hàng hưởng|ngân hàng hưởng|số tài khoản hưởng|tài khoản hưởng|ngân hàng thụ hưởng|bank name|beneficiary bank|credit account|details of payment|nội dung chuyển tiền).*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanBankNote(note) {
+  if (!note) return '';
+  return String(note)
+    .replace(/\s+Tên ngân hàng hưởng\b/gi, '')
+    .replace(/\s+Ngân hàng hưởng\b/gi, '')
+    .replace(/\s+Số tài khoản hưởng\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function extractFieldFromLines(lines, labelRegex) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!labelRegex.test(line)) continue;
     // Check inline after colon/dash or after bilingual label
-    const inline = line.replace(labelRegex, '').replace(/^[\s:/\-|]+/, '').trim();
-    if (inline.length >= 2 && !/^(details of payment|beneficiary name|remarks?|description|merchant|tên người hưởng|nội dung)$/i.test(inline)) {
+    const inline = cleanExtractedField(
+      line.replace(labelRegex, '').replace(/^[\s:/\-|]+/, '').trim()
+    );
+    if (inline.length >= 2 && !/^(details of payment|beneficiary name|remarks?|description|merchant|tên người hưởng|tên ngân hàng hưởng|nội dung)$/i.test(inline)) {
       return inline.slice(0, 140);
     }
     // Otherwise look at the next 1-2 lines (for HTML table <td> layouts like VCB Digibank / VPBank)
     for (let j = i + 1; j <= Math.min(i + 2, lines.length - 1); j++) {
-      const next = lines[j].trim();
+      const next = cleanExtractedField(lines[j].trim());
       if (!next) continue;
-      if (/^(details of payment|beneficiary name|credit account|debit account|remarks?|content|description|merchant|amount|transaction|ngân hàng hưởng|số tiền|phí)/i.test(next)) {
+      if (/^(details of payment|beneficiary name|credit account|debit account|remarks?|content|description|merchant|amount|transaction|tên ngân hàng hưởng|ngân hàng hưởng|số tiền|phí)/i.test(next)) {
         continue;
       }
       if (next.length >= 2 && !/^(vnd|vnđ|\d+[.,]\d+)$/i.test(next)) {
@@ -226,16 +246,6 @@ function extractNote(subject, text, bankName) {
     /(?:nội dung giao dịch|nội dung chuyển tiền|nội dung chuyển khoản|nội dung|mô tả|diễn giải|đơn vị chấp nhận thẻ|tại đơn vị|details of payment|details|remark|description|merchant)\s*(?:\/[^:\n]{1,35})?[:\-]\s*([^\n]{2,180})/i
   ];
 
-  for (const regex of notePatterns) {
-    const match = text.match(regex);
-    if (match && match[1]) {
-      const cleaned = match[1].trim().replace(/\s+/g, ' ');
-      if (cleaned.length >= 2 && !/^(vnd|vnđ|\d+[.,]\d+)$/i.test(cleaned)) {
-        return cleaned.slice(0, 180);
-      }
-    }
-  }
-
   // Multiline HTML table extraction (Vietcombank Digibank / VPBank / Techcombank receipts)
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
   const beneficiary = extractFieldFromLines(
@@ -248,13 +258,24 @@ function extractNote(subject, text, bankName) {
   );
 
   if (beneficiary && detail && !detail.toLowerCase().includes(beneficiary.toLowerCase())) {
-    return `${beneficiary} — ${detail}`.slice(0, 180);
+    return cleanBankNote(`${beneficiary} — ${detail}`).slice(0, 180);
   }
-  if (detail) return detail.slice(0, 180);
-  if (beneficiary) return beneficiary.slice(0, 180);
+  if (detail) return cleanBankNote(detail).slice(0, 180);
+
+  for (const regex of notePatterns) {
+    const match = text.match(regex);
+    if (match && match[1]) {
+      const cleaned = cleanBankNote(cleanExtractedField(match[1]));
+      if (cleaned.length >= 2 && !/^(vnd|vnđ|\d+[.,]\d+)$/i.test(cleaned)) {
+        return cleaned.slice(0, 180);
+      }
+    }
+  }
+
+  if (beneficiary) return cleanBankNote(beneficiary).slice(0, 180);
 
   if (subject && subject.trim()) {
-    return subject.trim().slice(0, 140);
+    return cleanBankNote(subject.trim()).slice(0, 140);
   }
   return `Giao dịch ${bankName || 'ngân hàng'}`;
 }
@@ -270,15 +291,17 @@ function guessCategory(type, note = '', subject = '') {
   }
 
   const rules = [
-    { cat: 'cat_coffee', re: /(highlands|phuc long|starbucks|katinat|phe la|gongcha|tocotoco|mixue|cafe|coffee|ca phe|tra sua|trung nguyen|passio|cheese coffee)/ },
-    { cat: 'cat_food', re: /(shopeefood|grabfood|befood|com |pho |bun |banh mi|kfc|lotteria|jollibee|mcdonald|pizza|burger|lau |nuong|bbq|nha hang|quan an|an trua|an toi|an sang|sushi|hadilao|gogi|kichi)/ },
-    { cat: 'cat_transport', re: /(grab|xanh sm|be group|gojek|petrolimex|pvoil|xang|do xang|gui xe|vetc|epass|ve may bay|vietjet|vietnam airlines|bamboo|taxi|xe bus)/ },
-    { cat: 'cat_shopping', re: /(shopee|lazada|tiki|tiktok|winmart|bach hoa xanh|coopmart|aeon|lotte mart|circle k|gs25|ministop|7-eleven|uniqlo|zara|hasaki|guardian|cellphones|the gioi di dong|dien may xanh|mua sam)/ },
-    { cat: 'cat_bills', re: /(evn|tien dien|tien nuoc|internet|fpt telecom|viettel|vnpt|mobifone|vinaphone|cuoc dien thoai|nap the|hoa don|truyen hinh)/ },
-    { cat: 'cat_home', re: /(tien nha|tien phong|thue nha|phi quan ly|chung cu|noi that|sua chua)/ },
-    { cat: 'cat_health', re: /(pharmacity|long chau|an khang|nha thuoc|benh vien|phong kham|kham benh|gym|cali|citigym|nha khoa)/ },
-    { cat: 'cat_entertainment', re: /(cgv|lotte cinema|galaxy cinema|bhd|netflix|spotify|youtube|steam|apple\.com\/bill|google play|game|du lich|khach san|agoda|booking|traveloka)/ },
-    { cat: 'cat_education', re: /(hoc phi|udemy|coursera|nha sach|fahasa|tieng anh|ielts|khoa hoc)/ }
+    { cat: 'cat_vpbank_card', re: /(tra the.*vp|thanh toan.*the.*vp|tra no the.*vp|nop tien.*the.*vp|thanh toan du no.*vp|tra vpbank|tra the tin dung)/ },
+    { cat: 'cat_spaylater', re: /(spaylater|spay later|shopee later|shopee slater|slater|shopee paylater|tra gop shopee|tra spay)/ },
+    { cat: 'cat_coffee', re: /(highlands|phuc long|starbucks|katinat|phe la|gongcha|tocotoco|mixue|cafe|coffee|ca phe|tra sua|tra da|tra chanh|trung nguyen|passio|cheese coffee|the coffee house|cong caphe)/ },
+    { cat: 'cat_food', re: /(shopeefood|grabfood|befood|com |com\b|pho |pho\b|bun |bun\b|mien |chao |banh mi|xoi |kfc|lotteria|jollibee|mcdonald|pizza|burger|lau |nuong|bbq|nha hang|quan an|an trua|an toi|an sang|an vat|sushi|hadilao|gogi|kichi|bia |nhau|canteen|bua trua|bua toi)/ },
+    { cat: 'cat_transport', re: /(grab|xanh sm|be group|gojek|petrolimex|pvoil|xang|do xang|gui xe|parking|vetc|epass|ve may bay|vietjet|vietnam airlines|bamboo|taxi|xe bus|sua xe|rua xe|thay nhot)/ },
+    { cat: 'cat_shopping', re: /(shopee|lazada|tiki|tiktok|winmart|bach hoa xanh|coopmart|aeon|lotte mart|circle k|gs25|ministop|7-eleven|uniqlo|zara|hasaki|guardian|cellphones|the gioi di dong|dien may xanh|mua sam|sieu thi|tap hoa|quan ao|giay dep)/ },
+    { cat: 'cat_bills', re: /(evn|tien dien|tien nuoc|internet|fpt telecom|viettel|vnpt|mobifone|vinaphone|cuoc dien thoai|nap the|hoa don|truyen hinh|mang |wifi|dien nuoc)/ },
+    { cat: 'cat_home', re: /(tien nha|tien phong|thue nha|thue phong|phi quan ly|chung cu|noi that|sua chua|dien lanh)/ },
+    { cat: 'cat_health', re: /(pharmacity|long chau|an khang|nha thuoc|mua thuoc|benh vien|phong kham|kham benh|gym|cali|citigym|nha khoa|cat toc|barber|spa)/ },
+    { cat: 'cat_entertainment', re: /(cgv|lotte cinema|galaxy cinema|bhd|netflix|spotify|youtube|steam|apple\.com\/bill|google play|game|du lich|khach san|agoda|booking|traveloka|bida|bowling|karaoke|ve xem phim)/ },
+    { cat: 'cat_education', re: /(hoc phi|udemy|coursera|nha sach|fahasa|tieng anh|ielts|khoa hoc|mua sach)/ }
   ];
 
   for (const r of rules) {
@@ -409,5 +432,6 @@ module.exports = {
   parseBankEmail,
   guessCategory,
   stripHtml,
+  cleanBankNote,
   generateSimulatedBankEmail
 };

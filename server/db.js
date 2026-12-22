@@ -171,6 +171,38 @@ function initSchema() {
   `);
 
   seedDefaults();
+  ensureDebtColumnsAndExtraCategories();
+  cleanupBankParserArtifacts();
+}
+
+function ensureDebtColumnsAndExtraCategories() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(debts)').all().map((c) => c.name);
+    if (!cols.includes('paid_amount')) {
+      db.exec('ALTER TABLE debts ADD COLUMN paid_amount INTEGER NOT NULL DEFAULT 0;');
+    }
+    if (!cols.includes('category_id')) {
+      db.exec('ALTER TABLE debts ADD COLUMN category_id TEXT DEFAULT NULL;');
+    }
+    const insertExtra = db.prepare(
+      'INSERT OR IGNORE INTO categories (id, name, type, icon, color, budget_limit, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    insertExtra.run('cat_vpbank_card', 'Trả thẻ tín dụng VPBank', 'expense', 'card', '#16a34a', 0, 11);
+    insertExtra.run('cat_spaylater', 'Trả góp SPayLater', 'expense', 'bag', '#ee4d2d', 0, 12);
+  } catch {}
+}
+
+function cleanupBankParserArtifacts() {
+  try {
+    db.exec(`
+      UPDATE transactions
+      SET note = TRIM(REPLACE(REPLACE(note, ' Tên ngân hàng hưởng', ''), ' Ngân hàng hưởng', ''))
+      WHERE note LIKE '%Tên ngân hàng hưởng%' OR note LIKE '%Ngân hàng hưởng%';
+      UPDATE pending_transactions
+      SET note = TRIM(REPLACE(REPLACE(note, ' Tên ngân hàng hưởng', ''), ' Ngân hàng hưởng', ''))
+      WHERE note LIKE '%Tên ngân hàng hưởng%' OR note LIKE '%Ngân hàng hưởng%';
+    `);
+  } catch {}
 }
 
 function seedDefaults() {
@@ -478,6 +510,53 @@ function deleteTransaction(id) {
   return res.changes > 0;
 }
 
+function classifyTransaction(id, data = {}) {
+  const existing = getTransactionById(id);
+  if (!existing) return null;
+
+  const updated = updateTransaction(id, {
+    note: data.note !== undefined ? data.note : existing.note,
+    category_id: data.category_id || existing.category_id
+  });
+
+  let savedRule = null;
+  const kw = String(data.remember_keyword || '').trim();
+  if (kw.length >= 2 && data.category_id) {
+    const existingRules = getAutoRules();
+    const dup = existingRules.find((r) => r.keyword.toLowerCase() === kw.toLowerCase());
+    if (!dup) {
+      savedRule = createAutoRule({
+        keyword: kw,
+        category_id: data.category_id,
+        rename_note: String(data.note || '').trim().slice(0, 100)
+      });
+    }
+  }
+  return { transaction: updated, rule: savedRule };
+}
+
+function convertTransactionToTransfer(id, toWalletId = 'wallet_card', customNote = '') {
+  const existing = getTransactionById(id);
+  if (!existing) return null;
+
+  const fromId = existing.wallet_id || 'wallet_bank';
+  let targetId = toWalletId || (fromId === 'wallet_card' ? 'wallet_bank' : 'wallet_card');
+  if (targetId === fromId) {
+    targetId = fromId === 'wallet_bank' ? 'wallet_cash' : 'wallet_bank';
+  }
+
+  const note = String(customNote || existing.note || 'Chuyển tiền nội bộ / Trả thẻ').trim().slice(0, 200);
+  const transfer = createWalletTransfer({
+    from_wallet_id: fromId,
+    to_wallet_id: targetId,
+    amount: existing.amount,
+    note,
+    occurred_at: existing.occurred_at
+  });
+  deleteTransaction(id);
+  return { transfer, deleted_transaction_id: id };
+}
+
 function getDashboardStats(monthStr) {
   const now = new Date();
   const currentMonth = monthStr || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -612,11 +691,11 @@ function getDashboardStats(monthStr) {
     (r) => r.active && r.last_logged_month !== currentMonth
   );
 
-  // Open debts summary
+  // Open debts summary (using remaining unpaid balance)
   const openDebts = db.prepare(`
     SELECT
-      COALESCE(SUM(CASE WHEN direction = 'lend' THEN amount ELSE 0 END), 0) AS total_lend,
-      COALESCE(SUM(CASE WHEN direction = 'borrow' THEN amount ELSE 0 END), 0) AS total_borrow,
+      COALESCE(SUM(CASE WHEN direction = 'lend' THEN MAX(amount - COALESCE(paid_amount, 0), 0) ELSE 0 END), 0) AS total_lend,
+      COALESCE(SUM(CASE WHEN direction = 'borrow' THEN MAX(amount - COALESCE(paid_amount, 0), 0) ELSE 0 END), 0) AS total_borrow,
       COUNT(*) AS open_count
     FROM debts
     WHERE status = 'open'
@@ -706,6 +785,32 @@ function getDashboardStats(monthStr) {
 
   const pendingCount = db.prepare("SELECT COUNT(*) AS c FROM pending_transactions WHERE status = 'pending'").get().c;
 
+  // All expense items in currentMonth for "Tiền chi vào việc gì?" breakdown & inline tagging
+  const monthExpenses = db.prepare(`
+    SELECT t.*, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
+           w.name AS wallet_name
+    FROM transactions t
+    LEFT JOIN categories c ON t.category_id = c.id
+    LEFT JOIN wallets w ON t.wallet_id = w.id
+    WHERE t.type = 'expense' AND substr(t.occurred_at, 1, 7) = ?
+    ORDER BY t.occurred_at DESC, t.id DESC
+    LIMIT 300
+  `).all(currentMonth);
+
+  const isUnclassifiedExpense = (t) => {
+    const n = String(t.note || '').trim().toLowerCase();
+    const isGenericNote =
+      !n ||
+      n === 'biên lai chuyển tiền qua tài khoản' ||
+      n === 'giao dịch ngân hàng' ||
+      /thanh toan qr$/i.test(n) ||
+      /chuyen tien/i.test(n);
+    return t.category_id === 'cat_transfer' || (t.category_id === 'cat_other_expense' && isGenericNote);
+  };
+
+  const unclassifiedExpenses = monthExpenses.filter(isUnclassifiedExpense);
+  const unclassifiedAmount = unclassifiedExpenses.reduce((a, b) => a + b.amount, 0);
+
   return {
     month: currentMonth,
     prev_month: prevMonth,
@@ -730,6 +835,10 @@ function getDashboardStats(monthStr) {
     daily_series: dailySeries,
     monthly_trend: monthlyTrend,
     wallets: walletBalances,
+    month_expenses: monthExpenses,
+    unclassified_expenses: unclassifiedExpenses,
+    unclassified_count: unclassifiedExpenses.length,
+    unclassified_amount: unclassifiedAmount,
     upcoming_bills_count: dueRecurring.length,
     open_debts: openDebts,
     pending_reimbursements: pendingReimb,
@@ -982,9 +1091,26 @@ function deleteRecurringItem(id) {
   return res.changes > 0;
 }
 
-// --- Debts & Loans (Sổ Vay / Cho vay) ---
+// --- Debts & Loans (Sổ Vay / Cho vay & Khoản đang nợ: Thẻ tín dụng, SPayLater...) ---
 function getDebts() {
-  return db.prepare("SELECT * FROM debts ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, id DESC").all();
+  return db
+    .prepare(
+      `SELECT d.*, MAX(d.amount - COALESCE(d.paid_amount, 0), 0) AS remaining_amount
+       FROM debts d
+       ORDER BY CASE WHEN d.status = 'open' THEN 0 ELSE 1 END,
+                CASE WHEN d.due_date != '' THEN 0 ELSE 1 END,
+                d.due_date ASC,
+                d.id DESC`
+    )
+    .all();
+}
+
+function inferDebtCategory(personName, note, explicitCat) {
+  if (explicitCat) return String(explicitCat);
+  const s = `${personName || ''} ${note || ''}`.toLowerCase();
+  if (/vpbank|vp\s*bank|thẻ tín dụng|the tin dung|credit/.test(s)) return 'cat_vpbank_card';
+  if (/spaylater|spay|shopee\s*later|slater|shopee\s*paylater|trả góp shopee/.test(s)) return 'cat_spaylater';
+  return 'cat_transfer';
 }
 
 function createDebt(data) {
@@ -992,44 +1118,68 @@ function createDebt(data) {
   const amount = Math.round(Number(data.amount));
   const direction = data.direction === 'borrow' ? 'borrow' : 'lend';
   if (!person || !Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Tên người và số tiền hợp lệ là bắt buộc');
+    throw new Error('Tên khoản nợ/người và số tiền hợp lệ là bắt buộc');
   }
+  const note = String(data.note || '').trim().slice(0, 200);
+  const categoryId = direction === 'borrow' ? inferDebtCategory(person, note, data.category_id) : 'cat_other_income';
   const info = db.prepare(
-    'INSERT INTO debts (person_name, direction, amount, note, due_date) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO debts (person_name, direction, amount, paid_amount, category_id, note, due_date) VALUES (?, ?, ?, 0, ?, ?, ?)'
   ).run(
     person,
     direction,
     amount,
-    String(data.note || '').trim().slice(0, 200),
+    categoryId,
+    note,
     String(data.due_date || '').slice(0, 20)
   );
-  return db.prepare('SELECT * FROM debts WHERE id = ?').get(Number(info.lastInsertRowid));
+  return getDebts().find((d) => d.id === Number(info.lastInsertRowid));
 }
 
-function settleDebt(id, recordTransaction = true, walletId = 'wallet_bank') {
+function payDebt(id, payAmount, recordTransaction = true, walletId = 'wallet_bank') {
   const debt = db.prepare('SELECT * FROM debts WHERE id = ?').get(id);
   if (!debt) return null;
-  if (debt.status === 'settled') return { debt, transaction: null };
+  if (debt.status === 'settled') return { debt: getDebts().find((d) => d.id === id), transaction: null };
+
+  const currentPaid = Number(debt.paid_amount) || 0;
+  const remaining = Math.max(debt.amount - currentPaid, 0);
+  const pay = payAmount ? Math.min(Math.round(Number(payAmount)), remaining) : remaining;
+  if (!Number.isFinite(pay) || pay <= 0) {
+    throw new Error('Số tiền thanh toán phải lớn hơn 0');
+  }
 
   let tx = null;
   if (recordTransaction) {
-    // If I lent money -> settling means I receive money back (income)
-    // If I borrowed money -> settling means I pay it back (expense)
+    const isLend = debt.direction === 'lend';
+    const catId = isLend ? 'cat_other_income' : inferDebtCategory(debt.person_name, debt.note, debt.category_id);
     tx = createTransaction({
-      type: debt.direction === 'lend' ? 'income' : 'expense',
-      amount: debt.amount,
-      category_id: debt.direction === 'lend' ? 'cat_other_income' : 'cat_transfer',
+      type: isLend ? 'income' : 'expense',
+      amount: pay,
+      category_id: catId,
       wallet_id: walletId || 'wallet_bank',
-      note:
-        debt.direction === 'lend'
-          ? `Thu nợ từ ${debt.person_name}${debt.note ? ' (' + debt.note + ')' : ''}`
-          : `Trả nợ cho ${debt.person_name}${debt.note ? ' (' + debt.note + ')' : ''}`,
+      note: isLend
+        ? `Thu nợ từ ${debt.person_name}${debt.note ? ' (' + debt.note + ')' : ''}`
+        : `Thanh toán ${debt.person_name}${debt.note ? ' (' + debt.note + ')' : ''}`,
       source: 'manual'
     });
   }
 
-  db.prepare("UPDATE debts SET status = 'settled', settled_at = ? WHERE id = ?").run(formatLocalDateTime(), id);
-  return { debt: db.prepare('SELECT * FROM debts WHERE id = ?').get(id), transaction: tx };
+  const nextPaid = currentPaid + pay;
+  const isDone = nextPaid >= debt.amount;
+  if (isDone) {
+    db.prepare("UPDATE debts SET paid_amount = ?, status = 'settled', settled_at = ? WHERE id = ?").run(
+      debt.amount,
+      formatLocalDateTime(),
+      id
+    );
+  } else {
+    db.prepare('UPDATE debts SET paid_amount = ? WHERE id = ?').run(nextPaid, id);
+  }
+
+  return { debt: getDebts().find((d) => d.id === id), transaction: tx };
+}
+
+function settleDebt(id, recordTransaction = true, walletId = 'wallet_bank') {
+  return payDebt(id, null, recordTransaction, walletId);
 }
 
 function deleteDebt(id) {
@@ -1479,6 +1629,8 @@ module.exports = {
   createTransaction,
   updateTransaction,
   deleteTransaction,
+  classifyTransaction,
+  convertTransactionToTransfer,
   getDashboardStats,
   findPendingByMessageId,
   createPendingTransaction,
@@ -1502,6 +1654,7 @@ module.exports = {
   deleteRecurringItem,
   getDebts,
   createDebt,
+  payDebt,
   settleDebt,
   deleteDebt,
   getReimbursements,

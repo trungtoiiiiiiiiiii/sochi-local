@@ -187,6 +187,30 @@ app.delete('/api/transactions/:id', (req, res) => {
   }
 });
 
+app.post('/api/transactions/:id/classify', (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const result = db.classifyTransaction(id, req.body || {});
+    if (!result) return res.status(404).json({ error: 'Không tìm thấy giao dịch' });
+    notifier.broadcast('data_changed', { reason: 'transaction_classified', transaction: result.transaction });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/transactions/:id/convert-to-transfer', (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const result = db.convertTransactionToTransfer(id, req.body?.to_wallet_id, req.body?.note);
+    if (!result) return res.status(404).json({ error: 'Không tìm thấy giao dịch' });
+    notifier.broadcast('data_changed', { reason: 'transaction_converted_transfer', transfer: result.transfer });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // --- CSV Export ---
 app.get('/api/transactions/export/csv', (req, res) => {
   try {
@@ -401,6 +425,22 @@ app.post('/api/debts', (req, res) => {
   }
 });
 
+app.post('/api/debts/:id/pay', (req, res) => {
+  try {
+    const result = db.payDebt(
+      parseInt(req.params.id, 10),
+      req.body?.amount ? Number(req.body.amount) : null,
+      req.body?.record_transaction !== false,
+      req.body?.wallet_id || 'wallet_bank'
+    );
+    if (!result) return res.status(404).json({ error: 'Không tìm thấy khoản vay/nợ' });
+    notifier.broadcast('data_changed', { reason: 'debt_paid' });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.post('/api/debts/:id/settle', (req, res) => {
   try {
     const result = db.settleDebt(
@@ -494,8 +534,20 @@ app.get('/api/pending', (req, res) => {
 app.post('/api/pending/:id/approve', (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
-    const result = db.approvePendingTransaction(id, req.body || {});
+    const body = req.body || {};
+    const result = db.approvePendingTransaction(id, body);
     if (!result) return res.status(404).json({ error: 'Không tìm thấy mục chờ duyệt' });
+    const kw = String(body.remember_keyword || '').trim();
+    if (kw.length >= 2 && body.category_id) {
+      const exists = db.getAutoRules().some((r) => r.keyword.toLowerCase() === kw.toLowerCase());
+      if (!exists) {
+        db.createAutoRule({
+          keyword: kw,
+          category_id: body.category_id,
+          rename_note: String(body.note || '').trim().slice(0, 100)
+        });
+      }
+    }
     notifier.broadcast('data_changed', { reason: 'pending_approved', transaction: result.transaction });
     res.json(result);
   } catch (err) {
